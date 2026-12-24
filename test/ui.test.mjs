@@ -64,7 +64,7 @@ test('public bundle executes with minimal DOM and supports red, seasonal and fre
   const bundle = await buildOffline();
   assert.doesNotMatch(bundle, /local\.js|export const |type="module"|const historical = \{"/);
   const { els: e, click } = launch(bundle);
-  assert.match(e.location.textContent, /上海红途/);
+  assert.match(e.location.textContent, /四季街区/);
   assert.match(e.map.src, /^https:\/\/www\.amap\.com\/ssr\/embed\/dir/);
   assert.match(e.nav.href, /^https:\/\/uri\.amap\.com\/navigation/);
   e.words.value = '秋天想看梧桐，带爸妈慢走两小时';
@@ -179,4 +179,25 @@ test('online mode hides closed POIs and preserves calibrated lengths when the ne
   assert.match(e.status.textContent, /额度不足/);
   assert.equal(e.sync.disabled, false);
   assert.equal(e.syncLeg.disabled, false);
+});
+
+test('two collections share one page and retain edited itineraries across switches', async () => {
+  const {els:e,click} = launch(await buildOffline());
+  e.budget.value='70';
+  e.budget.onchange();
+  const title=e.title.textContent;
+  click({kind:'red'});
+  assert.match(e.location.textContent,/上海红途/);
+  e.budget.value='160';
+  e.budget.onchange();
+  click({op:'del',i:'0'});
+  click({kind:'walk'});
+  assert.equal(e.title.textContent,title);
+  assert.equal(e.budget.value,'70');
+  click({kind:'red'});
+  assert.equal(e.budget.value,'160');
+  assert.match(e.count.textContent,/4 \/ 8/);
+  click({kind:'red'});
+  assert.equal(e.budget.value,'160');
+  assert.match(e.count.textContent,/4 \/ 8/);
 });

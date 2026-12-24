@@ -5,14 +5,17 @@
   ><link rel="stylesheet" href="./ui/style.css" />
   <header>
     <div class="line">
-      <svg width="40" height="40" viewBox="0 0 40 40" fill="#b43622">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="var(--accent)">
         <path
           d="M18 18H13C4 18 2 12 2 2H8Q18 2 18 12ZM22 18V12Q22 2 32 2H38Q38 18 27 18ZM18 22V28Q18 38 8 38H2Q2 22 13 22Z"
         />
-        <circle cx="30" cy="30" r="8" fill="#cf8a30" /></svg
+        <circle cx="30" cy="30" r="8" fill="var(--sun)" /></svg
       ><b class="brand">四季漫步</b><span class="sub">城市漫游规划师</span>
     </div>
-    <div class="line">
+    <nav class="segmented" id="kinds" aria-label="漫步主题">
+      <button data-kind="walk">四季街区</button><button data-kind="red">上海红途</button>
+    </nav>
+    <div class="line tools">
       <button id="drafts">我的存档</button><button id="about">数据说明</button><button id="import">＋ 导入主题</button
       ><input hidden type="file" accept=".json" id="file" /><button class="primary" id="save">
         导出行程 ↓
@@ -38,9 +41,7 @@
         </div>
       </form>
       <p id="feedback" role="status"></p>
-      <div class="segmented" id="kinds">
-        <button data-kind="walk">四季街区</button><button data-kind="red">上海红途</button>
-      </div>
+      <div id="collection" class="line spread"><h2 id="collectionTitle"></h2><small id="seasonHint"></small></div>
       <div id="choices"></div>
       <div class="line spread gap">
         <h2>自由加站</h2>
@@ -92,14 +93,14 @@
         <h1 id="title"></h1>
         <p id="tip"></p>
         <svg aria-hidden="true" viewBox="0 0 246 135" width="246" height="135">
-          <circle cx="160" cy="53" r="39" fill="currentColor" opacity=".85" />
+          <circle cx="160" cy="53" r="39" fill="var(--sun)" opacity=".95" />
           <g fill="#f9f6ed" stroke="#605b4c" stroke-width="1.6" stroke-linejoin="round">
             <path
               d="M6 126H245M43 125V83L77 61L112 83V125M118 125V58L132 45H154L163 58V125M164 125V89L204 66L239 89V125"
             />
             <path
               d="M25 85H119L83 60H71ZM117 60H165L155 42H131ZM156 90H245L211 66H197Z"
-              fill="#a25039"
+              fill="var(--accent)"
             />
             <path
               d="M56 90V102H67V90ZM77 90V102H88V90ZM130 70H152V81H130ZM130 89H152V100H130ZM63 126V111H77V126M136 126V109H148V126M181 126V101H194V126M206 101H222V113H206Z"
@@ -107,7 +108,7 @@
             />
             <path
               d="M12 108Q-2 106 7 87Q16 64 26 91Q36 108 12 108ZM100 112Q77 105 96 81Q104 68 112 93Q122 112 100 112Z"
-              fill="#809574"
+              fill="var(--leaves)"
             />
             <path
               d="M16 96V125M102 96V125M48 36Q56 33 61 40Q62 34 73 34M83 21Q92 20 94 26Q98 20 106 21"

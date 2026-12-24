@@ -1,3 +1,4 @@
+import { calendarSeason, themeColors, initialWalk } from './seasons.js';
 import { makeDraft, attachDrafts } from './drafts.js';
 import {
   plan,
@@ -17,16 +18,10 @@ let sites = [],
   snapshot = {};
 const routeType = (w) => (w.kind === 'red' ? 'red' : 'walk');
 const kindName = (w) => (routeType(w) === 'red' ? '上海红途' : '四季街区');
-const family = (w) => walks.filter((t) => t.city === w.city && routeType(w) === routeType(t));
 const $ = (id) => document.getElementById(id),
   esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const pal = {
-  春: ['#ae4a55', '#fceeed'],
-  夏: ['#186957', '#e3f3ed'],
-  秋: ['#9b561b', '#fcf0db'],
-  冬: ['#38648a', '#e8f1f7'],
-  四季: ['#a83424', '#f9eae1'],
-};
+const changes = new Map();
+const seasonNames = { 春: '春日花影', 夏: '夏日绿荫', 秋: '秋日金叶', 冬: '冬日晴蓝' };
 let walk,
   pts = [],
   routes = {},
@@ -61,7 +56,22 @@ const link = (name, url) => {
   a.href = url;
   $('dc').append(a);
 };
+// Keep each workspace in memory while switching between the two collections.
+function remember() {
+  if (!walk) return;
+  changes.set(routeType(walk), {
+    walk, pts, routes, leg,
+    fields: Object.fromEntries(['start','budget','speed','buffer','detour','mode','stay'].map(id => [id,$(id).value]))
+  });
+}
+function switchCollection(kind) {
+  if (routeType(walk) === kind) return;
+  const previous = changes.get(kind);
+  const w = previous?.walk || initialWalk(walks, walk.city, kind) || initialWalk(walks, '上海', kind);
+  if (w) loadWalk(w, {previous});
+}
 function loadWalk(w, options = {}) {
+  if (walk && routeType(w) !== routeType(walk)) remember();
   walk = w;
   routes = {};
   leg = 0;
@@ -77,11 +87,11 @@ function loadWalk(w, options = {}) {
   $('filters').hidden = false;
   $('category').parentElement.hidden = w.city !== '上海' || !sites.length;
   for (const b of document.querySelectorAll('[data-kind]')) {
-    b.hidden = !walks.some((t) => t.city === w.city && routeType(t) === b.dataset.kind);
+    b.hidden = !walks.some((t) => routeType(t) === b.dataset.kind);
     b.classList.toggle('active', b.dataset.kind === routeType(w));
     b.setAttribute('aria-pressed', String(b.dataset.kind === routeType(w)));
   }
-  $('kinds').hidden = walks.filter((t) => t.city === w.city).length === family(w).length;
+
   $('query').value = '';
   $('mode').value = 'walk';
   $('city').innerHTML = cities()
@@ -99,9 +109,19 @@ function loadWalk(w, options = {}) {
     (w.season === '四季' ? '四季皆宜' : w.season + '日漫游');
   $('title').textContent = w.name;
   $('tip').textContent = w.tip;
-  let [color, pale] = pal[w.season];
-  document.body.style.setProperty('--accent', color);
-  document.body.style.setProperty('--pale', pale);
+  const now = calendarSeason();
+  const red = routeType(w) === 'red';
+  const season = w.season === '四季' ? now : w.season;
+  for (const [key,value] of Object.entries(themeColors(w,now))) {
+    document.body.style.setProperty('--' + key, value);
+  }
+  $('collectionTitle').textContent = red ? '红色研学路线' : '街区漫步路线';
+  $('seasonHint').textContent = red ? '上海红途' : seasonNames[season] + (season === now ? ' · 当季' : ' · 预览');
+  if (options.previous) {
+    ({ pts, routes, leg } = options.previous);
+    for (const [id,v] of Object.entries(options.previous.fields)) $(id).value = v;
+    options.response = '已保留上次的选点与设置，请核对道路时间。';
+  }
   $('choices').innerHTML = walks
     .map((x, i) =>
       x.city !== w.city || routeType(x) !== routeType(w)
@@ -111,9 +131,9 @@ function loadWalk(w, options = {}) {
           '" data-w="' +
           i +
           '" style="--hue:' +
-          pal[x.season][0] +
+          themeColors(x,now).accent +
           ';--tint:' +
-          pal[x.season][1] +
+          themeColors(x,now).pale +
           '"><em>' +
           (routeType(x) === 'red' ? '研' : x.season === '四季' ? '全' : x.season) +
           '</em><span>' +
@@ -121,6 +141,9 @@ function loadWalk(w, options = {}) {
           '</span>›</button>',
     )
     .join('');
+  $('choices').scrollTop = 0;
+  const chosen = $('choices').querySelector?.('.active');
+  if (chosen) $('choices').scrollTop = Math.max(0, chosen.offsetTop + chosen.offsetHeight - $('choices').clientHeight);
   $('feedback').textContent = options.response || '任选一个主题，或输入兴趣、步速和时长。';
   render();
 }
@@ -482,7 +505,7 @@ $('about').onclick = () => {
           snapshot.routeDate +
           '。'
         : '本版含公开主题，完整研学底库需在本机另行导入。') +
-      '花期、开放与客流不会自动更新。地图和搜索由高德在线提供，所选站点与搜索词会发送给高德。\n\n导入 JSON 可新增城市或主题，仅本次打开有效。切换主题会重置本次选择，可用“我的存档”保留可编辑版本，导出行程可保留文字版。\n\n',
+      '花期、开放与客流不会自动更新。地图和搜索由高德在线提供，所选站点与搜索词会发送给高德。\n\n导入 JSON 可新增城市或主题，仅本次打开有效。顶部切换街区和红途会保留本次行程。改选同栏目其他路线会重置本次选择，可用“我的存档”保留可编辑版本，导出行程可保留文字版。\n\n',
   );
   if (
     typeof walk.source === 'string' &&
@@ -502,7 +525,10 @@ $('about').onclick = () => {
   $('dc').append(b);
 };
 $('ask').onsubmit = ask;
-$('city').onchange = () => loadWalk(walks.find((w) => w.city === $('city').value));
+$('city').onchange = () => {
+  const city = $('city').value;
+  loadWalk(initialWalk(walks, city, routeType(walk)) || initialWalk(walks,city,'walk') || walks.find(w => w.city === city));
+};
 $('reset').onclick = () => loadWalk(walk);
 $('query').oninput = () => {
   online = [];
@@ -530,10 +556,10 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   let { w, op, i, leg: k, add } = b.dataset;
   if (b.dataset.kind) {
-    loadWalk(walks.find((t) => t.city === walk.city && routeType(t) === b.dataset.kind));
+    switchCollection(b.dataset.kind);
     return;
   }
-  if (w != null) return loadWalk(walks[w]);
+  if (w != null) return walk === walks[w] ? undefined : loadWalk(walks[w]);
   if (add != null) return addPoint(matches[add]);
   if (k != null) {
     keyword = '';
@@ -684,7 +710,12 @@ attachDrafts({
   },
 });
 const requested = new URLSearchParams(location.search).get('kind');
-loadWalk(walks.find((w) => routeType(w) === (requested === 'walk' ? 'walk' : 'red')) || walks[0]);
+loadWalk(initialWalk(walks, '上海', requested === 'red' ? 'red' : 'walk') || walks[0]);
+if (requested && location.protocol !== 'file:' && typeof history !== 'undefined') {
+  const url = new URL(location.href);
+  url.searchParams.delete('kind');
+  history.replaceState(history.state,'',url);
+}
 loadLibrary().then((data) => {
   if (!data) return;
   ({ sites, historical, snapshot } = data);
