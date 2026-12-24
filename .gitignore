@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+*.log
+
+dist/
+public/data/local.js*
+*.local
+*.zip

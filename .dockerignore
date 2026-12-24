@@ -1,0 +1,12 @@
+.env
+.env.*
+node_modules/
+.git/
+test/
+public/data/local.js
+**/.env*
+
+dist/
+public/data/local.js*
+*.local
+*.zip

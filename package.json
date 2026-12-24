@@ -1,0 +1,16 @@
+{
+  "name": "four-seasons-walk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test",
+    "build": "node tools/build-offline.mjs",
+    "release": "node tools/release.mjs"
+  },
+  "license": "MIT"
+}

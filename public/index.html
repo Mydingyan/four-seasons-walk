@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    四季漫步 · 城市漫游规划师</title
+  ><link rel="stylesheet" href="./ui/style.css" />
+  <header>
+    <div class="line">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="#b43622">
+        <path
+          d="M18 18H13C4 18 2 12 2 2H8Q18 2 18 12ZM22 18V12Q22 2 32 2H38Q38 18 27 18ZM18 22V28Q18 38 8 38H2Q2 22 13 22Z"
+        />
+        <circle cx="30" cy="30" r="8" fill="#cf8a30" /></svg
+      ><b class="brand">四季漫步</b><span class="sub">城市漫游规划师</span>
+    </div>
+    <div class="line">
+      <button id="drafts">我的存档</button><button id="about">数据说明</button><button id="import">＋ 导入主题</button
+      ><input hidden type="file" accept=".json" id="file" /><button class="primary" id="save">
+        导出行程 ↓
+      </button>
+    </div>
+  </header>
+  <main>
+    <aside>
+      <div class="line spread">
+        <h2>去哪里走走？</h2>
+        <select id="city" aria-label="选择城市"></select>
+      </div>
+      <form id="ask">
+        <textarea
+          id="words"
+          aria-label="漫游需求"
+          rows="2"
+          maxlength="160"
+          placeholder="试试「上海秋天想看梧桐，带爸妈慢走 2 小时」"
+        ></textarea>
+        <div class="line spread">
+          <small>本地 AI · 主题与步速</small><button class="ink">智能选线 →</button>
+        </div>
+      </form>
+      <p id="feedback" role="status"></p>
+      <div class="segmented" id="kinds">
+        <button data-kind="walk">四季街区</button><button data-kind="red">上海红途</button>
+      </div>
+      <div id="choices"></div>
+      <div class="line spread gap">
+        <h2>自由加站</h2>
+        <small id="count"></small>
+      </div>
+      <form class="line" id="lookup">
+        <input
+          type="search"
+          id="query"
+          aria-label="景点名称"
+          placeholder="搜索景点或周边设施"
+          maxlength="48"
+          required
+        /><button>高德查找</button>
+      </form>
+      <div id="filters">
+        <div class="line">
+          <select aria-label="分类" id="category">
+            <option value="">全部类别</option>
+          </select>
+          <select aria-label="点位来源" id="origin">
+            <option value="">全部来源</option>
+            <option value="amap">高德匹配</option>
+            <option value="catalog">名录参考</option>
+            <option value="theme">主题选点</option>
+          </select>
+        </div>
+        <label><input id="hideClosed" type="checkbox" checked /> 隐藏暂停及不开放点位</label>
+      </div>
+      <div class="line spread"><small id="found"></small><button id="overview">点位总览 ↗</button></div>
+      <div id="results"></div>
+      <details>
+        <summary>手动添加坐标点</summary>
+        <form id="add">
+          <input id="pname" placeholder="景点名称" maxlength="40" required /><input
+            id="coord"
+            placeholder="高德经度,纬度"
+            required
+          /><button>加入候选</button>
+          <a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener"
+            >打开坐标拾取器 ↗</a
+          >
+        </form>
+      </details>
+    </aside>
+    <section id="middle">
+      <div class="hero">
+        <div id="location"></div>
+        <h1 id="title"></h1>
+        <p id="tip"></p>
+        <svg aria-hidden="true" viewBox="0 0 246 135" width="246" height="135">
+          <circle cx="160" cy="53" r="39" fill="currentColor" opacity=".85" />
+          <g fill="#f9f6ed" stroke="#605b4c" stroke-width="1.6" stroke-linejoin="round">
+            <path
+              d="M6 126H245M43 125V83L77 61L112 83V125M118 125V58L132 45H154L163 58V125M164 125V89L204 66L239 89V125"
+            />
+            <path
+              d="M25 85H119L83 60H71ZM117 60H165L155 42H131ZM156 90H245L211 66H197Z"
+              fill="#a25039"
+            />
+            <path
+              d="M56 90V102H67V90ZM77 90V102H88V90ZM130 70H152V81H130ZM130 89H152V100H130ZM63 126V111H77V126M136 126V109H148V126M181 126V101H194V126M206 101H222V113H206Z"
+              fill="#dac8a7"
+            />
+            <path
+              d="M12 108Q-2 106 7 87Q16 64 26 91Q36 108 12 108ZM100 112Q77 105 96 81Q104 68 112 93Q122 112 100 112Z"
+              fill="#809574"
+            />
+            <path
+              d="M16 96V125M102 96V125M48 36Q56 33 61 40Q62 34 73 34M83 21Q92 20 94 26Q98 20 106 21"
+              fill="none"
+            />
+          </g>
+        </svg>
+      </div>
+      <div class="line spread maphead">
+        <b id="mapTitle"></b>
+        <div class="line">
+          <select id="mode" aria-label="地图交通方式">
+            <option value="walk">步行</option>
+            <option value="bus">公交</option>
+            <option value="car">驾车</option>
+            <option value="ride">骑行</option></select
+          ><button id="refresh" title="重新加载高德地图">刷新</button>
+        </div>
+      </div>
+      <iframe
+        id="map"
+        title="高德在线地图"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allowfullscreen
+      ></iframe>
+      <div class="line spread" id="under">
+        <div id="legs"></div>
+        <a id="nav" target="_blank" rel="noopener">在高德打开 ↗</a>
+      </div>
+      <div id="correct"></div>
+      <p class="note">
+        地图由高德联网提供。行程按步行排程，切换交通方式仅供对照。免密钥模式可将地图上看到的步行分钟数填入校准。
+      </p>
+    </section>
+    <section id="right">
+      <div class="line spread">
+        <h2>我的行程</h2>
+        <button id="reset">恢复主题</button>
+      </div>
+      <div class="settings">
+        <label>出发<input type="time" id="start" required /></label
+        ><label>可用分钟<input type="number" id="budget" min="15" max="720" step="1" /></label
+        ><label
+          >步速<select id="speed">
+            <option value="3">慢走 3</option>
+            <option value="4.5">常规 4.5</option>
+            <option value="5.5">快走 5.5</option>
+          </select></label
+        >
+      </div>
+      <details id="extras">
+        <summary>带队设置与绕行系数</summary>
+        <div class="settings">
+          <label>集合分钟<input type="number" value="0" id="buffer" min="0" max="30" required /></label>
+          <label
+            >绕行系数<select id="detour">
+              <option value="1.2">1.20</option>
+              <option value="1.35" selected>1.35</option>
+              <option value="1.5">1.50</option>
+              <option value="1.8">1.80</option>
+            </select></label
+          >
+          <label>统一停留<input type="number" id="stay" min="1" max="240" placeholder="分钟" /></label>
+        </div>
+        <div class="line spread">
+          <button id="clear">清空选点</button><button id="equalize">应用统一停留</button>
+        </div>
+        <p class="note">集合时间按每次转场计一次。直距估算根据绕行系数及步速调整。</p>
+      </details>
+      <div id="stats" aria-live="polite"></div>
+      <div id="timeline"></div>
+      <div id="drops"></div>
+      <div class="line spread gap">
+        <button id="sync">联网校准步行</button><button id="review">查看带队单</button>
+      </div>
+      <p class="note" id="status"></p>
+    </section>
+  </main>
+  <dialog id="atlas" aria-labelledby="atlasTitle">
+    <div class="line spread">
+      <h2 id="atlasTitle">点位总览</h2>
+      <form method="dialog"><button>完成 ×</button></form>
+    </div>
+    <p class="note">
+      上北下南的坐标示意图。深绿点为可选地点，编号和虚线表示游览顺序。连线不代表真实道路，请在高德地图中核实。
+    </p>
+    <div class="line atlas-tools">
+      <button id="zoomOut" aria-label="缩小">−</button><button id="zoomIn" aria-label="放大">＋</button
+      ><button id="fit">全部</button><button id="fitChosen">查看行程</button><span id="zoomLabel"></span>
+    </div>
+    <div class="atlas-grid">
+      <svg
+        id="plot"
+        viewBox="0 0 600 480"
+        aria-label="点按示意图将附近地点排在列表前面"
+        role="img"
+      ></svg>
+      <div class="atlas-side">
+        <input
+          type="search"
+          maxlength="48"
+          id="atlasSearch"
+          placeholder="在当前候选内搜索"
+          aria-label="在当前候选内搜索"
+        />
+        <small role="status" id="atlasCount"></small>
+        <div id="atlasList"></div>
+      </div>
+    </div>
+    <p class="note" id="atlasTip">
+      点按图面查看附近候选，点击列表中的地点加入行程。要更改类别和来源，请先关闭总览。
+    </p>
+  </dialog>
+  <dialog id="shelf" aria-labelledby="shelfTitle">
+  <div class="line spread"><h2 id="shelfTitle">我的存档</h2><form method="dialog"><button>关闭 ×</button></form></div>
+  <p class="note">仅保存在此浏览器，最多 12 份。保存当前主题、2 至 8 个候选点与时间设置。打开存档会替换当前行程，请重新核对道路时间。</p>
+  <button class="ink" id="storeTrip">保存当前行程</button>
+  <p id="draftStatus" role="status"></p><div id="trips"></div>
+</dialog>
+<dialog id="dlg">
+    <form method="dialog"><button style="float: right">关闭 ×</button></form>
+    <h2 id="dh"></h2>
+    <div id="dc"></div>
+  </dialog>
+  <script type="module" src="./ui/app.js"></script>
+  <script>
+    if (location.protocol === 'file:' && !document.getElementById('title').textContent) {
+      document.getElementById('feedback').textContent =
+        '请打开打包目录内的四季漫步.html，或用 Node.js 启动本机服务。';
+    }
+  </script>
+</html>
