@@ -13,7 +13,8 @@ const body = source => source
 export async function buildOffline(includeLocal = false) {
   const [html, css, ...modules] = await Promise.all([
     'index.html', 'ui/style.css', 'core/routing.js', 'core/theme.js',
-    'core/intent.js', 'data/walks.js', 'ui/catalog.js', 'ui/drafts.js', 'ui/seasons.js', 'ui/app.js',
+    'core/intent.js', 'data/walks.js', 'ui/catalog.js', 'ui/drafts.js', 'ui/seasons.js',
+    'ui/mapkit.js', 'ui/places.js', 'ui/poster.js', 'ui/app.js',
   ].map(read));
   // The A corpus is never bundled by default. Use --local only for a private,
   // non-distributed copy. Keep local identifiers in their own function scope.

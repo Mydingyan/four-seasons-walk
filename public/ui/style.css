@@ -715,7 +715,7 @@ button:focus-visible {
   padding: 4px 8px;
 }
 #atlas {
-  width: min(96vw, 1000px);
+  width: min(96vw, 1190px);
   max-height: 94dvh;
 }
 .atlas-tools {
@@ -853,4 +853,57 @@ header { border-top: 3px solid var(--accent); gap: 12px; }
   header .segmented { order: 3; width:100%; }
   header .line.tools { width:100%; margin:0; }
   header .line.tools button { font-size: 12px; padding: 6px 4px; }
+}
+
+.mapActions { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+.mapActions button {flex:auto; padding:7px 8px; font-weight:600; }
+.maphead { margin:11px 0 8px; }
+.external { margin:11px 0 0; flex-wrap:wrap; }
+#changeLine:not(:empty) { margin:0 0 10px; padding:8px 11px; background:var(--paper); color:var(--deep); border-radius:8px; font-size:13px; }
+.actions button[data-op=star] { border-color:transparent; color:var(--accent); background:var(--pale); }
+.searchRow { display:grid; grid-template-columns:minmax(0,1fr) 34px; }
+.searchRow button[data-fav] { font-size:21px; color:var(--accent); text-align:center!important; }
+#atlas { padding:20px; background:#fffefa; }
+#atlas .spacer {flex:1}
+#atlas .atlas-grid {grid-template-columns: minmax(0, 2.35fr) minmax(260px,1fr); grid-template-rows:minmax(260px,min(60dvh,600px));}
+.mapPane {display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; min-width:0;}
+#atlasRetry {font-size:12px; padding:4px 7px;}
+#plot { touch-action:none; cursor:grab; background-color:var(--paper); }
+#plot:active { cursor:grabbing; }
+#plot .pinTarget {cursor:pointer; stroke:white; stroke-width:2; }
+#plot .pinTarget text {stroke:none;fill:white; font: bold 15px Arial;}
+#plot .clusterPin { fill: var(--deep); }
+#plot .landmarkPin { fill: var(--accent); }
+#plot .closedPin { fill:#757575; }
+#plot .savedPin { fill:#aa5a00; }
+#plot .chosen {fill:var(--accent);}
+#plot .roadLine {fill:none; stroke:var(--accent); stroke-linecap:round; stroke-linejoin:round; stroke-width:5;}
+#plot .trip {stroke-width:3;}
+#atlasList .placeCard {padding:9px 10px; margin:4px 0; border:1px solid var(--line);border-radius:10px; background:white;}
+#atlasList .focused {border-color:var(--accent); background:var(--paper);}
+#atlasList .placeName {display:block; border:0; font-size:15px; font-weight:bold; white-space:normal; padding:0; margin:0; background:transparent; color:var(--deep);}
+#atlasList .line { margin-top:7px; gap:6px; }
+#atlasList .line button {flex:auto; width:auto; text-align:center; font-size:13px; padding:5px 7px;}
+#atlasList .activeFav {color:#9b4c07; background:#fff3d5;}
+#atlasList .impact {color:var(--accent);font-weight:bold;}
+#atlasList a {font-size:13px;}
+#atlasTip { color:var(--deep); }
+.atlasFoot { margin-top:7px; }
+@media(max-width:720px) {
+  #atlas {padding:12px;}
+  #atlas .atlas-grid {grid-template-columns:1fr; grid-template-rows:minmax(162px,29dvh) minmax(170px,29dvh);}
+  #atlas .spacer {display:none}
+  .atlas-tools {gap:4px;}
+  .atlas-tools button {font-size:12px; padding:5px;}
+  .atlasFoot small {font-size:11px;}
+  #atlasTip {font-size:12px; margin-top:5px;}
+  #basemapState {font-size:11px;}
+  #plot .pinTarget text {font-size:17px;}
+}
+
+#demoTeam { color:var(--accent); background:var(--paper); }
+#demoTeam[hidden], #allMap[hidden] { display:none; }
+@media(max-width:400px) {
+  #right > .line:first-child { flex-wrap:wrap; gap:5px; }
+  #right > .line:first-child button { padding:5px; font-size:12px; }
 }

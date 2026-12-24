@@ -56,10 +56,12 @@ const app = async (req, res) => {
     if (req.method !== 'GET' || !sameOrigin(req)) return send(res, 403, { error: '禁止的请求来源。' });
     const url = new URL(req.url, ORIGIN);
     if (url.pathname === '/api/status') return send(res, 200, { enabled: Boolean(KEY) });
-    if (['/api/walk','/api/search'].includes(url.pathname)) {
+    if (['/api/walk','/api/search','/api/base'].includes(url.pathname)) {
       const site = req.headers['sec-fetch-site'];
       if (req.headers['x-walk-app'] !== '1' || (site && site !== 'same-origin')) return send(res, 403, { error: '缺少同源应用请求标记。' });
-      return send(res, 200, await amap(url.pathname.slice(5), url.searchParams));
+      const result = await amap(url.pathname.slice(5), url.searchParams);
+      if (url.pathname === '/api/base') return send(res, 200, result.body, result.type);
+      return send(res, 200, result);
     }
     if (await serveFile(url.pathname, res)) return;
     return send(res, 404, { error: '未找到该地址。' });

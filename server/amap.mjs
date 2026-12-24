@@ -14,6 +14,15 @@ function point(value) {
 }
 
 function queryFor(action, params) {
+  if (action === 'base') {
+    const location = point(params.get('center'))?.join(',');
+    const zoom = params.get('zoom'), w = params.get('w'), h = params.get('h');
+    const dimension = n => /^[1-9]\d{0,3}$/.test(n) && Number(n) <= 1024;
+    if (!location || !dimension(w) || !dimension(h) || !dimension(zoom) || Number(zoom) > 17) {
+      throw new ApiError(400, '请核对地图中心、缩放级别（1 至 17）和宽高（1 至 1024）。');
+    }
+    return ['staticmap', { location, zoom, size: w + '*' + h, scale: '1' }];
+  }
   if (action === 'walk') {
     const origin = point(params.get('from'))?.join(',');
     const destination = point(params.get('to'))?.join(',');
@@ -29,6 +38,37 @@ function queryFor(action, params) {
     throw new ApiError(400, '请核对城市与搜索词，搜索词限 48 个字符。');
   }
   return ['place/text', { city, keywords, citylimit: 'true', offset: '8', page: '1', extensions: 'base' }];
+}
+
+function geometry(steps) {
+  if (!Array.isArray(steps)) return;
+  const line = [];
+  for (const step of steps) {
+    if (typeof step?.polyline !== 'string' || !step.polyline.trim()) return;
+    for (const vertex of step.polyline.trim().replace(/;$/, '').split(';')) {
+      const xy = point(vertex.trim());
+      if (!xy || line.length >= 50000) return;
+      const last = line.at(-1);
+      if (!last || last[0] !== xy[0] || last[1] !== xy[1]) line.push(xy);
+    }
+  }
+  if (line.length > 1) return line;
+}
+
+async function baseImage(response) {
+  const body = Buffer.from(await response.arrayBuffer());
+  if (body.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
+    return { type: 'image/png', body };
+  }
+  if (body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff) {
+    return { type: 'image/jpeg', body };
+  }
+  // AMap may send an error document with a successful HTTP status.
+  if (body.length < 65536 && body.toString('utf8').trimStart().startsWith('{')) {
+    const data = JSON.parse(body.toString('utf8'));
+    if (data?.status !== '1') extract('base', data);
+  }
+  throw new ApiError(502, '未收到可用的高德底图。');
 }
 
 function extract(action, data) {
@@ -50,7 +90,10 @@ function extract(action, data) {
     if (!Number.isSafeInteger(d) || d < 1 || !Number.isSafeInteger(seconds) || seconds < 1) {
       throw new ApiError(422, '未找到可用的步行路线，请核对起终点。');
     }
-    return { d, min: Math.ceil(seconds / 60) };
+    const line = geometry(path.steps);
+    const result = { d, min: Math.ceil(seconds / 60) };
+    if (line) result.path = line;
+    return result;
   }
 
   if (!Array.isArray(data.pois)) throw new ApiError(502, '地点列表不可用，请稍后重试。');
@@ -95,9 +138,10 @@ export function createAmap({ key, dailyLimit, qps }, request = fetch) {
       gate = turn.catch(() => {});
       await turn;
       const url = new URL('https://restapi.amap.com/v3/' + path);
-      url.search = new URLSearchParams({ ...args, key, output: 'json' });
+      url.search = new URLSearchParams(action === 'base' ? { ...args, key } : { ...args, key, output: 'json' });
       const response = await request(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new ApiError(502, '高德服务暂时不可用。');
+      if (action === 'base') return await baseImage(response);
       return extract(action, await response.json());
     } catch (error) {
       if (error instanceof ApiError) throw error;

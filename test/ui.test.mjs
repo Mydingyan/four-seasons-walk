@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { buildOffline } from '../tools/build-offline.mjs';
 import { catalogMatches } from '../public/ui/catalog.js';
 import { valid } from '../public/core/engine.js';
+import { createBookmarks } from '../public/ui/places.js';
 import { walks } from '../public/data/walks.js';
 
 class Element {
@@ -86,9 +87,10 @@ test('public bundle executes with minimal DOM and supports red, seasonal and fre
   e.zoomIn.onclick();
   assert.ok(e.plot.children.length);
   e.fit.onclick();
+  e.useFilters.onclick();
   e.atlasSearch.value = '武康';
   e.atlasSearch.oninput();
-  e.atlasList.children[0].children[0].onclick();
+  e.atlasList.children[0].children[0].children.at(-1).children[1].onclick();
   assert.match(e.count.textContent, /1 \/ 8/);
   assert.match(e.timeline.innerHTML, /武康/);
   e.reset.onclick();
@@ -200,4 +202,65 @@ test('two collections share one page and retain edited itineraries across switch
   click({kind:'red'});
   assert.equal(e.budget.value,'160');
   assert.match(e.count.textContent,/4 \/ 8/);
+});
+
+test('a two-hour teaching plan can replace a stop, keep the required stop and explain a conflict', async () => {
+  const {els:e,click} = launch(await buildOffline());
+  assert.equal(e.demoTeam.hidden,true);
+  click({kind:'red'});
+  e.demoTeam.onclick();
+  assert.match(e.stats.innerHTML,/116<\/strong> 分钟/);
+  assert.match(e.timeline.innerHTML,/内山书店旧址.*鲁迅故居.*鲁迅墓/);
+  click({op:'closed',i:'2'});
+  assert.match(e.stats.innerHTML,/117<\/strong> 分钟.*余量 3 分钟/);
+  assert.match(e.timeline.innerHTML,/内山书店旧址.*李白烈士故居.*鲁迅墓/);
+  assert.doesNotMatch(e.timeline.innerHTML,/鲁迅故居/);
+  e.review.onclick();
+  assert.match(e.dc.textContent,/加入 李白烈士故居 · 不再安排 鲁迅故居 · 多用 1 分钟/);
+  assert.match(e.dc.textContent,/必去 · 鲁迅墓/);
+  e.budget.value='60';
+  e.budget.onchange();
+  assert.match(e.stats.textContent,/至少需要 80 分钟/);
+  assert.equal(e.poster.disabled,true);
+  e.reset.onclick();
+  assert.match(e.stats.innerHTML,/116<\/strong> 分钟/);
+});
+
+test('seasonal map can add a stop, distinguish a bookmark and show only planned stops', async () => {
+  const {els:e,click} = launch(await buildOffline());
+  e.words.value='上海秋天看梧桐，带爸妈走两小时';
+  e.ask.onsubmit({preventDefault(){}});
+  e.clear.onclick();
+  e.explore.onclick();
+  e.atlasSearch.value='武康大楼';
+  e.atlasSearch.oninput();
+  const first = ()=>e.atlasList.children[0].children[0];
+  first().children.at(-1).children[0].onclick();
+  assert.match(e.myFav.textContent,/1/);
+  assert.match(e.count.textContent,/0 \/ 8/);
+  e.onlyFav.onclick();
+  assert.match(first().children[2].textContent,/预计/);
+  first().children.at(-1).children[1].onclick();
+  assert.match(e.timeline.innerHTML,/武康大楼/);
+  e.fitChosen.onclick();
+  assert.equal(e.plot.children.at(-1).children.length,1);
+  click({kind:'red'});
+  e.myFav.onclick();
+  assert.match(e.atlasCount.textContent,/^1 处/);
+  assert.equal(e.plot.children.at(-1).children.length,1);
+});
+
+test('bookmarks survive reloads, respect cities, and fail gracefully if storage is blocked', () => {
+  let str = null;
+  const storage=()=>({getItem:()=>str,setItem:(_,value)=>{str=value;}});
+  const p=walks[0].points[1];
+  createBookmarks(storage).toggle('上海',p);
+  const read=createBookmarks(storage);
+  assert.equal(read.has('上海',p),true);
+  assert.deepEqual(read.list('杭州'),[]);
+  read.toggle('上海',p);
+  assert.deepEqual(createBookmarks(storage).list('上海'),[]);
+  const temporary=createBookmarks(()=>{ throw Error('storage'); });
+  assert.match(temporary.toggle('上海',p),/仅本次/);
+  assert.equal(temporary.has('上海',p),true);
 });

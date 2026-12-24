@@ -11,7 +11,10 @@ import {
   classifyPace,
 } from '../core/engine.js';
 import { walks } from '../data/walks.js';
-import { loadLibrary, catalogMatches, showAtlas, isClosedPoint } from './catalog.js';
+import { openPlaces, createBookmarks } from './places.js';
+import { attachPoster } from './poster.js';
+import { base, project, fit, markersURL, walkURL } from './mapkit.js';
+import { loadLibrary, catalogMatches, isClosedPoint } from './catalog.js';
 
 let sites = [],
   historical = {},
@@ -21,6 +24,7 @@ const kindName = (w) => (routeType(w) === 'red' ? '上海红途' : '四季街区
 const $ = (id) => document.getElementById(id),
   esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const changes = new Map();
+const bookmarks = createBookmarks();
 const seasonNames = { 春: '春日花影', 夏: '夏日绿荫', 秋: '秋日金叶', 冬: '冬日晴蓝' };
 let walk,
   pts = [],
@@ -111,6 +115,7 @@ function loadWalk(w, options = {}) {
   $('tip').textContent = w.tip;
   const now = calendarSeason();
   const red = routeType(w) === 'red';
+  $('demoTeam').hidden = !red || w.city !== '上海';
   const season = w.season === '四季' ? now : w.season;
   for (const [key,value] of Object.entries(themeColors(w,now))) {
     document.body.style.setProperty('--' + key, value);
@@ -212,10 +217,12 @@ function row(i, time, why = '') {
     b('must', p.must ? '已必去' : '必去', p.must) +
     b('closed', p.closed ? '恢复' : '暂停') +
     b('del', '移除') +
+    b('star', bookmarks.has(walk.city,p) ? '★ 已藏' : '☆ 收藏', bookmarks.has(walk.city,p)) +
     '</div></div></div>'
   );
 }
 const legDistance = (l) => (l.distanceEstimated ? '' : ' · ' + l.d + ' 米');
+let changeNote = '';
 function render() {
   seq++;
   let limit = +$('budget').value;
@@ -285,6 +292,12 @@ function render() {
           ),
     )
     .join('');
+  changeNote = '';
+  $('changeLine').textContent = '';
+  $('allMap').hidden = !r.ids?.length;
+  $('allMap').href = markersURL((r.ids || []).map(i=>pts[i]));
+  $('whole').disabled = $('poster').disabled = $('atlasShare').disabled = !r.ids?.length;
+  $('myFav').textContent = '☆ 我的收藏 ' + bookmarks.list(walk.city).length;
   $('count').textContent = pts.length + ' / 8 站';
   $('sync').disabled = !r.legs?.length;
   $('status').textContent = web
@@ -331,6 +344,7 @@ function showMap(force = false) {
   }
   $('mode').disabled = !route;
   $('nav').href = nav;
+  $('nav').textContent = route ? '高德本段导航 ↗' : '高德搜索 ↗';
   if (force || $('map').src !== u) $('map').src = u;
   $('legs').innerHTML = (r.legs || [])
     .map(
@@ -395,13 +409,14 @@ function find() {
       .slice(0, count)
       .map(
         (p, i) =>
-          '<button data-add="' +
+          '<div class="searchRow"><button data-add="' +
           i +
           '">＋ ' +
           esc(p[0]) +
           ' <small>' +
           esc(p[4].slice(0, 35)) +
-          '</small></button>',
+          '</small></button><button data-fav="' + i + '" aria-label="收藏' + esc(p[0]) + '">' +
+          (bookmarks.has(walk.city,p) ? '★' : '☆') + '</button></div>',
       )
       .join('') || '<small>没有更多匹配，可用高德查找或手动添加。</small>';
 }
@@ -409,12 +424,14 @@ function addPoint(p) {
   if (!p) return;
   if (pts.length >= 8) return info('已选满 8 站', '请先移除一个候选点。');
   if (pts.some((x) => spot(x) === spot(p))) return info('该站已在候选中', '可直接调整停留时间。');
+  const before = summaryOfPlan();
   let n = [...p];
   if (isClosedPoint(n)) n.closed = true;
   pts.push(n);
   $('query').value = '';
   online = [];
   render();
+  reportChange(before);
 }
 
 function sheet() {
@@ -422,6 +439,8 @@ function sheet() {
     r = result;
   let text = [
     walk.city + ' / ' + walk.name,
+    ...(changeNote ? ['本次调整 · ' + changeNote] : []),
+    ...(pts.some(p=>p.must) ? ['必去 · ' + pts.filter(p=>p.must).map(p=>p[0]).join('、')] : []),
     walk.tip,
     '出发 ' +
       $('start').value +
@@ -493,7 +512,66 @@ $('review').onclick = () => {
     $('dc').append(copy);
   }
 };
-$('overview').onclick = () => showAtlas($, () => ({ matches, pts, ids: result.ids || [] }), addPoint);
+function summaryOfPlan() {
+  return {names:(result.ids||[]).map(i=>pts[i][0]), minutes:result.time};
+}
+function reportChange(before) {
+  if (before.minutes == null || result.error) return;
+  const after = summaryOfPlan();
+  const removed = before.names.filter(n=>!after.names.includes(n));
+  const added = after.names.filter(n=>!before.names.includes(n));
+  const diff = after.minutes-before.minutes;
+  changeNote = [
+    added.length ? '加入 '+added.join('、') : '',
+    removed.length ? '不再安排 '+removed.join('、') : '',
+    diff ? (diff>0?'多用 ':'节省 ')+Math.abs(diff)+' 分钟' : '总时长不变'
+  ].filter(Boolean).join(' · ');
+  $('changeLine').textContent = changeNote;
+}
+function previewVisit(p) {
+  if (isClosedPoint(p)) return '有停开提示，建议先收藏。';
+  const next=plan([...pts,p],+$('budget').value,+$('speed').value,{...historical,...routes},
+    {buffer:+$('buffer').value,detour:+$('detour').value});
+  if (!next.ids?.includes(pts.length)) return '当前安排放不下，建议先收藏。';
+  const dropped=(result.ids||[]).filter(i=>!next.ids.includes(i)).map(i=>pts[i][0]);
+  if(dropped.length) return '预计替换 '+dropped.join('、')+'，可先收藏。';
+  const delta=next.time-(result.time||0);
+  return '预计'+(delta>=0?'多用 ':'节省 ')+Math.abs(delta)+' 分钟，余 '+next.remaining+' 分钟。';
+}
+function togglePlace(p) {
+  const msg=bookmarks.toggle(walk.city,p);
+  updateStars();
+  $('changeLine').textContent=msg;
+  return msg;
+}
+function updateStars() {
+  $('myFav').textContent = '☆ 我的收藏 ' + bookmarks.list(walk.city).length;
+  for (const el of document.querySelectorAll('[data-op="star"]')) {
+    const picked = bookmarks.has(walk.city,pts[el.dataset.i]);
+    el.textContent = picked ? '★ 已藏' : '☆ 收藏';
+    el.classList.toggle('on',picked);
+  }
+  for (const el of document.querySelectorAll('[data-fav]')) {
+    const point=matches[el.dataset.fav];
+    const picked=bookmarks.has(walk.city,point);
+    el.textContent=picked?'★':'☆';
+    el.setAttribute('aria-label',(picked?'取消收藏':'收藏')+point[0]);
+  }
+}
+const explore = mode => openPlaces({
+  $, bookmarks, choose:addPoint, toggle:togglePlace,
+  remove:i=>{ const before=summaryOfPlan();pts.splice(i,1);render();reportChange(before); },
+  read:()=>({walk,walks,sites,online,pts,ids:result.ids||[],legs:result.legs||[],matches,web,preview:previewVisit})
+},mode);
+$('overview').onclick=()=>explore('filtered');
+$('explore').onclick=()=>explore('all');
+$('myFav').onclick=()=>explore('saved');
+$('whole').onclick=()=>explore('trip');
+attachPoster({$,base,project,fit,markersURL,walkURL,
+  read:()=>({walk,points:result.ids.map(i=>pts[i]),legs:result.legs,start:$('start').value,
+    end:clock(startMin()+result.time),total:result.time,buffer:+$('buffer').value,speed:+$('speed').value,web})
+});
+$('atlasShare').onclick=()=>$('poster').click();
 $('about').onclick = () => {
   info(
     '数据说明与扩展',
@@ -529,6 +607,16 @@ $('city').onchange = () => {
   const city = $('city').value;
   loadWalk(initialWalk(walks, city, routeType(walk)) || initialWalk(walks,city,'walk') || walks.find(w => w.city === city));
 };
+$('demoTeam').onclick = () => {
+  const source = walks.find(w=>w.name==='虹口 · 红色书途');
+  const points = ['内山书店旧址','鲁迅墓','鲁迅故居','李白烈士故居'].map(name=>{
+    const p=source.points.find(x=>x[0]===name);
+    return [...p.slice(0,3),30,p[4]];
+  });
+  loadWalk({...source, name:'虹口 · 两小时带队示例', start:'09:00', budget:120,
+    buffer:5, points, must:[1], tip:'每站 30 分钟，每次集合 5 分钟。出发前请核实开放和步行时间。'},
+    {response:'演练临时改线。请暂停鲁迅故居，看看鲁迅墓能否保留，再查看带队单。'});
+};
 $('reset').onclick = () => loadWalk(walk);
 $('query').oninput = () => {
   online = [];
@@ -539,16 +627,20 @@ $('refresh').onclick = () => showMap(true);
 ['start', 'budget', 'speed', 'buffer', 'detour'].forEach(
   (id) =>
     ($(id).onchange = () => {
+      const before=summaryOfPlan();
       if (!$(id).value || !$(id).checkValidity())
         $(id).value = walk[id] ?? (id === 'buffer' ? 0 : '4.5');
       render();
+      if (id !== 'start') reportChange(before);
     }),
 );
 document.addEventListener('change', (e) => {
   let i = e.target.dataset.min;
   if (i != null) {
+    const before=summaryOfPlan();
     if (e.target.value && e.target.checkValidity()) pts[i][3] = +e.target.value;
     render();
+    reportChange(before);
   }
 });
 document.addEventListener('click', (e) => {
@@ -568,13 +660,17 @@ document.addEventListener('click', (e) => {
     if (innerWidth <= 1050) $('mapTitle').scrollIntoView({ block: 'start' });
     return;
   }
+  if (b.dataset.fav != null) return togglePlace(matches[b.dataset.fav]);
   if (!op) return;
+  if (op === 'star') return togglePlace(pts[i]);
+  const before = summaryOfPlan();
   if (op === 'del') pts.splice(+i, 1);
   else if (op === 'first') {
     if (pts[i].closed) return info('此站已暂停', '请先恢复该站。');
     pts.unshift(...pts.splice(+i, 1));
   } else pts[i][op] = !pts[i][op];
   render();
+  reportChange(before);
 });
 $('add').onsubmit = (e) => {
   e.preventDefault();
@@ -667,9 +763,11 @@ async function synchronize(single) {
       updates[pair(a, b)] = { ...data, src: '高德 ' + new Date().toTimeString().slice(0, 5) };
     }
     if (seq !== id) return;
+    const before=summaryOfPlan();
     Object.assign(routes, updates);
     render();
-    $('status').textContent = '已校准 ' + links.length + ' 段并重排，请核对新出现的估算段。';
+    reportChange(before);
+    $('status').textContent = '已校准 ' + links.length + ' 段并重排。点“全程路线”看道路，请核对新出现的估算段。';
   } catch (e) {
     if (seq === id) {
       $('sync').disabled = false;

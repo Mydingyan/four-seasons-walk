@@ -18,6 +18,7 @@ function routeLeg(a, b, speed, routes, buffer, detour) {
     const hasDistance = Number.isFinite(saved.d) && saved.d > 0;
     return {
       min: Math.ceil(saved.min),
+      ...(saved.path?.length > 1 ? {path: saved.path} : {}),
       d: hasDistance ? Math.round(saved.d) : estimate,
       distanceEstimated: !hasDistance || !!saved.distanceEstimated,
       src: saved.src || '已校准',

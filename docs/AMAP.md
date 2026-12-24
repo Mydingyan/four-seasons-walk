@@ -28,7 +28,8 @@
 ## 接口
 
 - `GET /api/status` 返回 `{ enabled }`，不需要 Key。
-- `GET /api/walk?from=121.48,31.26&to=121.49,31.25` 返回 `{ min, d }`，分别为向上取整的分钟数和米数。使用高德 [步行路径规划](https://lbs.amap.com/api/webservice/guide/api/direction)，按起终点方向取第一条结果，经纬度按 GCJ-02 保留至多六位小数。
+- `GET /api/walk?from=121.48,31.26&to=121.49,31.25` 返回 `{ min, d }`，分别为向上取整的分钟数和米数。使用高德 [步行路径规划](https://lbs.amap.com/api/webservice/guide/api/direction)，按起终点方向取第一条结果，经纬度按 GCJ-02 保留至多六位小数。有完整道路折线时另附 `path`，由各步的 `polyline` 按行进顺序组成 `[[经度,纬度], ...]`，相邻重复点只保留一次。
+- `GET /api/base?center=121.48,31.2&zoom=15&w=900&h=600` 返回未裁切的高德 [静态地图](https://lbs.amap.com/api/webservice/guide/api/staticmaps) PNG 或 JPEG 原图。缩放级别为 1 至 17，宽高分别为 1 至 1024 像素，固定使用普通比例 1，不附加标注或覆盖物。展示时请保留地图原有标识，使用前核对静态地图服务协议。
 - `GET /api/search?city=上海&q=鲁迅` 返回最多八组 `[name, lng, lat, 20, note]`。使用高德 [地点搜索](https://lbs.amap.com/api/webservice/guide/api/search/)。二十分钟是本项目建议的初始停留时间。
 
-后两项需要同源请求并带 `X-Walk-App: 1`。高德未返回可用数据时，响应仅含中文错误说明，不回显密钥或原始响应。可用 `node --test test/server.test.mjs test/amap.test.mjs` 执行无密钥测试，测试使用模拟服务并且不访问真实高德接口。
+后三项需要同源请求并带 `X-Walk-App: 1`，共用节流与每日限额。高德未返回可用数据时，响应仅含中文错误说明，不回显密钥或原始响应。可用 `node --test test/server.test.mjs test/amap.test.mjs` 执行无密钥测试，测试使用模拟服务并且不访问真实高德接口。

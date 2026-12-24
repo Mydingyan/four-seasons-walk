@@ -71,7 +71,7 @@
         </div>
         <label><input id="hideClosed" type="checkbox" checked /> 隐藏暂停及不开放点位</label>
       </div>
-      <div class="line spread"><small id="found"></small><button id="overview">点位总览 ↗</button></div>
+      <div class="line spread"><small id="found"></small><button id="overview">筛选点位 ↗</button></div>
       <div id="results"></div>
       <details>
         <summary>手动添加坐标点</summary>
@@ -117,6 +117,12 @@
           </g>
         </svg>
       </div>
+      <div class="mapActions">
+        <button class="ink" id="explore">地图选点</button>
+        <button id="myFav">☆ 我的收藏</button>
+        <button id="whole">全程路线</button>
+        <button id="poster" class="primary">分享路线图</button>
+      </div>
       <div class="line spread maphead">
         <b id="mapTitle"></b>
         <div class="line">
@@ -136,9 +142,10 @@
       ></iframe>
       <div class="line spread" id="under">
         <div id="legs"></div>
-        <a id="nav" target="_blank" rel="noopener">在高德打开 ↗</a>
+        <a id="nav" target="_blank" rel="noopener">高德本段导航 ↗</a>
       </div>
       <div id="correct"></div>
+      <div class="line spread external"><a id="allMap" target="_blank" rel="noopener">在高德看全部站点 ↗</a><small>步行导航请按上方编号分段打开</small></div>
       <p class="note">
         地图由高德联网提供。行程按步行排程，切换交通方式仅供对照。免密钥模式可将地图上看到的步行分钟数填入校准。
       </p>
@@ -146,7 +153,7 @@
     <section id="right">
       <div class="line spread">
         <h2>我的行程</h2>
-        <button id="reset">恢复主题</button>
+        <div class="line"><button hidden id="demoTeam">虹口带队示例</button><button id="reset">恢复主题</button></div>
       </div>
       <div class="settings">
         <label>出发<input type="time" id="start" required /></label
@@ -179,6 +186,7 @@
         <p class="note">集合时间按每次转场计一次。直距估算根据绕行系数及步速调整。</p>
       </details>
       <div id="stats" aria-live="polite"></div>
+      <div id="changeLine" role="status"></div>
       <div id="timeline"></div>
       <div id="drops"></div>
       <div class="line spread gap">
@@ -192,35 +200,29 @@
       <h2 id="atlasTitle">点位总览</h2>
       <form method="dialog"><button>完成 ×</button></form>
     </div>
-    <p class="note">
-      上北下南的坐标示意图。深绿点为可选地点，编号和虚线表示游览顺序。连线不代表真实道路，请在高德地图中核实。
-    </p>
     <div class="line atlas-tools">
-      <button id="zoomOut" aria-label="缩小">−</button><button id="zoomIn" aria-label="放大">＋</button
-      ><button id="fit">全部</button><button id="fitChosen">查看行程</button><span id="zoomLabel"></span>
+      <button id="fit">全部地标</button><button id="fitChosen">全程路线</button>
+      <button id="onlyFav">★ 我的收藏</button><button id="useFilters">筛选结果</button>
+      <span class="spacer"></span>
+      <button id="zoomOut" aria-label="缩小">−</button><span id="zoomLabel"></span><button id="zoomIn" aria-label="放大">＋</button>
     </div>
     <div class="atlas-grid">
-      <svg
-        id="plot"
-        viewBox="0 0 600 480"
-        aria-label="点按示意图将附近地点排在列表前面"
-        role="img"
-      ></svg>
+      <div class="mapPane">
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="pinArea"><rect id="pinClip" /></clipPath></defs></svg>
+        <svg id="plot" viewBox="0 0 800 560" aria-label="点击标记查看详情或拖动地图，亦可用旁边列表选站" role="img"></svg>
+        <div class="line spread"><small id="basemapState"></small><button id="atlasRetry">刷新底图</button></div>
+      </div>
       <div class="atlas-side">
-        <input
-          type="search"
-          maxlength="48"
-          id="atlasSearch"
-          placeholder="在当前候选内搜索"
-          aria-label="在当前候选内搜索"
-        />
+        <input type="search" maxlength="48" id="atlasSearch" placeholder="搜地点，或点击地图上的标记" aria-label="搜索地图上的地点" />
         <small role="status" id="atlasCount"></small>
         <div id="atlasList"></div>
       </div>
     </div>
-    <p class="note" id="atlasTip">
-      点按图面查看附近候选，点击列表中的地点加入行程。要更改类别和来源，请先关闭总览。
-    </p>
+    <p class="note" role="status" id="atlasTip"></p>
+    <div class="line spread atlasFoot">
+      <small>拖动平移 · ★ 已收藏 · 全程图按站序编号 · 虚线仅示顺序</small>
+      <button id="atlasShare" class="primary">分享路线图</button>
+    </div>
   </dialog>
   <dialog id="shelf" aria-labelledby="shelfTitle">
   <div class="line spread"><h2 id="shelfTitle">我的存档</h2><form method="dialog"><button>关闭 ×</button></form></div>
