@@ -1,3 +1,4 @@
+import { routeLines } from './mapkit.js';
 import { themeColors } from './seasons.js';
 
 // Work only with the chosen stops. Free-form notes, search terms, draft metadata
@@ -169,9 +170,9 @@ function posterMap(ctx, map, palette, view, project, points, paths) {
   ctx.rect(0, 0, w, h - 60);
   ctx.clip();
   const positions = points.map(px);
-  paths.forEach((path, i) => {
-    const line = path ? path.map(px) : positions.slice(i, i + 2);
-    const dash = path ? [] : [15, 15];
+  routeLines(points,paths.map(path=>({path}))).forEach(({coords,road}) => {
+    const line = coords.map(px);
+    const dash = road ? [] : [15, 15];
     posterLine(ctx, line, 12, '#ffffff', dash);
     posterLine(ctx, line, 7, palette.accent, dash);
   });
@@ -278,7 +279,7 @@ function posterDraw(canvas, data, image, view, project, coords, paths) {
     posterWrite(ctx, '高德步行路线', x + 77, legend, 25, c.deep, 500);
     x += 280;
   }
-  if (paths.length > solid) {
+  if (routeLines(coords,paths.map(path=>({path}))).some(line=>!line.road)) {
     posterLine(
       ctx,
       [
@@ -289,7 +290,7 @@ function posterDraw(canvas, data, image, view, project, coords, paths) {
       c.accent,
       [11, 12],
     );
-    posterWrite(ctx, '站间示意，非实际道路', x + 77, legend, 25, c.deep, 500);
+    posterWrite(ctx, '站间示意或接驳', x + 77, legend, 25, c.deep, 500);
   }
   if (!paths.length) posterWrite(ctx, '单站游览', 60, legend, 25, c.deep, 500);
   posterWrite(
@@ -392,7 +393,7 @@ function posterElement(tag, parent, text = '', style = '') {
   return el;
 }
 
-export function attachPoster({ $, read, base, project, fit, markersURL, walkURL }) {
+export function attachPoster({ $, read, base, project, fit, markersURL, walkURL, loadRoads }) {
   $('poster').onclick = async () => {
     const data = read();
     const dialog = posterElement(
@@ -408,7 +409,7 @@ export function attachPoster({ $, read, base, project, fit, markersURL, walkURL 
       '',
       'display:flex;align-items:center;justify-content:space-between;gap:8px',
     );
-    posterElement('h2', bar, '分享路线图');
+    posterElement('h2', bar, '分享地图 · '+(data?.points?.length||0)+' 站');
     const close = posterElement('button', bar, '关闭 ×');
     close.onclick = () => dialog.close();
     const status = posterElement(
@@ -429,6 +430,38 @@ export function attachPoster({ $, read, base, project, fit, markersURL, walkURL 
       return;
     }
     const actions = posterElement('div', dialog, '', 'display:flex;gap:7px;flex-wrap:wrap');
+    const overview = posterLink(markersURL(data.points));
+    const hint=posterElement('small',dialog,'仅分享排入行程的地点。高德链接标出站点，PNG 含完整连线和时间表。','display:block;margin:8px 0');
+    if (overview) {
+      const mapCopy=posterElement('button',actions,'复制地图链接');
+      mapCopy.className='primary';
+      const link=posterElement('a',actions,'高德看站点 ↗','align-self:center');
+      link.href=overview;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      mapCopy.onclick=async()=>{
+        try {
+          await navigator.clipboard.writeText(overview);
+          mapCopy.textContent='地图链接已复制';
+        } catch {
+          const manual=posterElement('textarea',hint,'','display:block;width:100%;height:64px');
+          manual.readOnly=true;
+          manual.value=overview;
+          manual.setAttribute('aria-label','高德地图链接');
+          manual.focus();
+          manual.select();
+          mapCopy.textContent='已选中，请手动复制';
+          mapCopy.onclick=()=>{manual.focus();manual.select();};
+        }
+      };
+      if(typeof navigator.share==='function') {
+        const share=posterElement('button',actions,'系统分享地图');
+        share.onclick=async()=>{
+          try { await navigator.share({title:'四季漫步 · '+data.points.length+' 站',url:overview}); }
+          catch(e) { if(e.name!=='AbortError') share.textContent='请改用复制地图链接'; }
+        };
+      }
+    }
     const save = posterElement('button', actions, '保存 PNG');
     save.className = 'primary';
     save.disabled = true;
@@ -465,6 +498,11 @@ export function attachPoster({ $, read, base, project, fit, markersURL, walkURL 
     preview.alt = '行程时间线与点位编号预览';
     preview.style.display = 'none';
     try {
+      if(data.web && loadRoads && data.legs.some(l=>!l.path?.length)) {
+        await loadRoads(()=>dialog.open,text=>{status.textContent=text;});
+        if(!dialog.open) return;
+        status.textContent='正在生成路线图…';
+      }
       const { blob, hasMap } = await posterRender(data, { base, fit, project });
       if (!dialog.open) return;
       status.textContent = hasMap

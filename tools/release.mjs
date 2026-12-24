@@ -29,7 +29,7 @@ try {
   if (/local\.js|^export const sites = |\b[a-f\d]{32}\b(?!\.(?:html|pdf)\b)/im.test(html)) throw Error('单文件需复核。');
   copyFileSync(join(out,'四季漫步.html'),join(dist,'四季漫步.html'));
   copyFileSync(join(out,'四季漫步.html'),join(dir,'四季漫步.html'));
-  writeFileSync(join(dir,'先读我.txt'),'解压全部文件，双击“四季漫步.html”。不需安装，地图需要联网。\r\n先试“思南路”和“春天赏花”。红途可输入“虹口区文学出版研学，带学生走两小时”，或用组合筛选。\r\n点“上海红途” → “虹口带队示例”，暂停鲁迅故居，查看带队单里的调整和余量。\r\n再试“上海秋天看梧桐，带爸妈走两小时”，再把预算改成 70 分钟。\r\n通用版不带私人名录和密钥。若需联网自动校准，请用 Node.js 22+ 按 README.md 和 docs/AMAP.md 配置自己的高德 Web 服务。\r\n');
+  writeFileSync(join(dir,'先读我.txt'),'解压全部文件，双击“四季漫步.html”。不需安装，地图需要联网。\r\n先试“思南路”和“春天赏花”。红途可输入“虹口区文学出版研学，带学生走两小时”，或用组合筛选。\r\n点“上海红途” → “虹口带队示例”，暂停鲁迅故居，查看带队单里的调整和余量。\r\n再试“上海秋天看梧桐，带爸妈走两小时”，再把预算改成 70 分钟。\r\n地图选点可在全市或沿线直接加站、收藏。分享地图可保存全程 PNG 或复制高德站点链接。通用版不带私人名录和密钥。若需联网自动校准，请用 Node.js 22+ 按 README.md 和 docs/AMAP.md 配置自己的高德 Web 服务。\r\n');
   git(dir,'init','-q');
   git(dir,'add','--',...entries,'四季漫步.html','先读我.txt');
   git(dir,'archive','--format=zip','-o',join(dist,'demo.zip'),git(dir,'write-tree'));

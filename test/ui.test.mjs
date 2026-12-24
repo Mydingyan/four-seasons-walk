@@ -19,7 +19,11 @@ class Element {
   replaceChildren(...elements) {
     this.children = elements;
   }
-  setAttribute() {}
+  attrs = {};
+  setAttribute(k,v) { this.attrs[k]=v; }
+  getScreenCTM() { return {inverse:()=>null}; }
+  setPointerCapture() {}
+  click() { return this.onclick?.(); }
   checkValidity() {
     return true;
   }
@@ -42,6 +46,8 @@ function launch(html, search = '', fetch) {
     innerWidth: 1300,
     fetch,
     AbortSignal,
+    DOMPoint: class { constructor(x,y){ this.x=x;this.y=y; } matrixTransform(){ return this; } },
+    clearTimeout() {},
     setTimeout: (resolve) => resolve(),
     document: {
       getElementById: (id) => els[id],
@@ -66,6 +72,11 @@ test('public bundle executes with minimal DOM and supports red, seasonal and fre
   assert.doesNotMatch(bundle, /local\.js|export const |type="module"|const historical = \{"/);
   const { els: e, click } = launch(bundle);
   assert.match(e.location.textContent, /四季街区/);
+  assert.equal(e.map.hidden,true);
+  assert.equal(e.routePreview.hidden,false);
+  assert.match(e.mapTitle.textContent,/全程/);
+  click({leg:'0'});
+  assert.equal(e.map.hidden,false);
   assert.match(e.map.src, /^https:\/\/www\.amap\.com\/ssr\/embed\/dir/);
   assert.match(e.nav.href, /^https:\/\/uri\.amap\.com\/navigation/);
   e.words.value = '秋天想看梧桐，带爸妈慢走两小时';
@@ -162,15 +173,18 @@ test('online mode hides closed POIs and preserves calibrated lengths when the ne
     assert.ok(data);
     return { ok: !fail, json: async () => (fail ? { error: '本次额度不足' } : data) };
   };
-  const { els: e } = launch(await buildOffline(), '', mock);
+  const { els: e, click } = launch(await buildOffline(), '', mock);
   await new Promise((r) => setImmediate(r));
   e.query.value = '模拟地点';
   await e.lookup.onsubmit({ preventDefault() {} });
   assert.match(e.results.innerHTML, /乙开放/);
   assert.doesNotMatch(e.results.innerHTML, /暂停开放/);
+  click({leg:'0'});
   await e.syncLeg.onclick();
   assert.deepEqual(calls, ['/api/status', '/api/search', '/api/walk']);
   assert.match(e.timeline.innerHTML, /111 米/);
+  assert.equal(e.map.hidden,true);
+  click({leg:'0'});
   assert.match(e.correct.innerHTML, /111 米/);
   e.review.onclick();
   assert.match(e.dc.textContent, /111 米/);
@@ -362,4 +376,94 @@ test('switching collection during an outstanding lookup prevents a late replacem
   await pending;
   assert.match(e.location.textContent,/上海红途/);
   assert.equal(e.generate.disabled,false);
+});
+
+test('overview shows every point alongside the full route and supports tap-to-pick without search', async()=>{
+  const {els:e,click}=launch(await buildOffline());
+  for(const kind of ['walk','red']) {
+    click({kind});
+    if(kind==='red') e.demoTeam.onclick();
+    e.explore.onclick();
+    const layer=()=>e.plot.children.at(-1).children;
+    const pins=()=>layer().filter(p=>p.attrs.class?.startsWith('pinTarget'));
+    const count=Number.parseInt(e.atlasCount.textContent);
+    assert.equal(pins().length,count);
+    const stops=pins().filter(p=>p.attrs.class.includes('chosen'));
+    assert.ok(stops.length>=2);
+    assert.equal(layer().filter(p=>p.attrs.class==='trip').length,stops.length-1);
+    assert.deepEqual(stops.map(p=>p.children.at(-1).textContent),stops.map((_,i)=>String(i+1)));
+    assert.equal(e.atlasAmap.href,e.allMap.href);
+    assert.equal(e.atlasShare.disabled,false);
+    e.alongRoute.onclick();
+    assert.ok(pins().length>=stops.length);
+    e.fit.onclick();
+    assert.equal(pins().length,count);
+    e.clear.onclick();
+    e.explore.onclick();
+    const pin=pins()[0];
+    const [clientX,clientY]=pin.attrs.transform.slice(10,-1).split(',').map(Number);
+    const tap={clientX,clientY,isPrimary:true,pointerId:1};
+    e.plot.onpointerdown(tap);
+    e.plot.onpointerup(tap);
+    assert.equal(e.mapPick.hidden,false);
+    assert.equal(e.atlasSearch.value,'');
+    assert.equal(e.mapPick.children[0].textContent,pin.children[0].textContent);
+    e.mapPick.children[1].onclick();
+    assert.match(e.mapPick.children[1].textContent,/已收藏/);
+    e.mapPick.children[2].onclick();
+    assert.match(e.count.textContent,/1 \/ 8/);
+    assert.equal(e.atlasShare.disabled,false);
+  }
+});
+
+test('Hongkou automatically draws consecutive roads and refreshes links on reroute, no time edits',async()=>{
+  const calls=[];
+  const mock=async path=>{
+    const u=new URL(path,'http://localhost');
+    if(u.pathname==='/api/status') return {ok:true,json:async()=>({enabled:true})};
+    if(u.pathname==='/api/base') return {ok:false,status:503};
+    const [a,b]=['from','to'].map(k=>u.searchParams.get(k));
+    calls.push([a,b]);
+    return {ok:true,json:async()=>({min:64,path:[a,b].map(v=>v.split(',').map(Number))})};
+  };
+  const {els:e,click}=launch(await buildOffline(),'',mock);
+  await new Promise(r=>setImmediate(r));
+  click({kind:'red'});
+  e.demoTeam.onclick();
+  const before=e.timeline.innerHTML;
+  const url=e.atlasAmap.href;
+  e.explore.onclick();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(calls.length,2);
+  assert.equal(calls[0][1],calls[1][0]);
+  assert.match(e.roadState.textContent,/2\/2/);
+  assert.equal(e.timeline.innerHTML,before);
+  assert.equal(e.plot.children.at(-1).children.filter(p=>p.attrs.class==='roadLine').length,2);
+  e.fitChosen.onclick();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(calls.length,2);
+  click({op:'closed',i:'2'});
+  assert.notEqual(e.atlasAmap.href,url);
+  assert.match(decodeURIComponent(e.atlasAmap.href),/李白烈士故居/);
+  assert.doesNotMatch(decodeURIComponent(e.atlasAmap.href),/鲁迅故居/);
+  assert.equal(e.map.hidden,true);
+});
+
+test('starting a manual map itinerary can be undone before closing the map', async()=>{
+  const {els:e,click}=launch(await buildOffline());
+  click({kind:'red'});
+  e.demoTeam.onclick();
+  const before=e.timeline.innerHTML;
+  e.explore.onclick();
+  assert.equal(e.atlasShare.onclick,e.poster.onclick);
+  e.mapNew.onclick();
+  assert.equal(e.timeline.innerHTML,'');
+  assert.equal(e.atlasShare.disabled,true);
+  assert.equal(e.mapNew.textContent,'还原原路线');
+  e.atlasList.children[0].children[0].children.at(-1).children[1].onclick();
+  assert.match(e.count.textContent,/1 \/ 8/);
+  e.mapNew.onclick();
+  assert.equal(e.timeline.innerHTML,before);
+  assert.equal(e.atlasShare.disabled,false);
+  assert.equal(e.mapNew.textContent,'从零选点');
 });

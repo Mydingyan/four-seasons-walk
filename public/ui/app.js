@@ -11,7 +11,7 @@ import {
 import { walks } from '../data/walks.js';
 import { openPlaces, createBookmarks } from './places.js';
 import { attachPoster } from './poster.js';
-import { base, project, fit, markersURL, walkURL } from './mapkit.js';
+import { base, project, fit, markersURL, walkURL, createRoutePreview, roadLegend } from './mapkit.js';
 import { loadLibrary, catalogMatches, isClosedPoint } from './catalog.js';
 
 let sites = [],
@@ -21,6 +21,8 @@ const routeType = (w) => (w.kind === 'red' ? 'red' : 'walk');
 const kindName = (w) => (routeType(w) === 'red' ? '上海红途' : '四季街区');
 const $ = (id) => document.getElementById(id),
   esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const previewRoute=createRoutePreview($);
+let refreshAtlas, detail=false;
 const changes = new Map();
 const bookmarks = createBookmarks();
 const seasonNames = { 春: '春日花影', 夏: '夏日绿荫', 秋: '秋日金叶', 冬: '冬日晴蓝' };
@@ -257,9 +259,9 @@ function render() {
     .join('');
   changeNote = '';
   $('changeLine').textContent = '';
-  $('allMap').hidden = !r.ids?.length;
-  $('allMap').href = markersURL((r.ids || []).map(i=>pts[i]));
-  $('whole').disabled = $('poster').disabled = $('atlasShare').disabled = !r.ids?.length;
+  $('atlasAmap').hidden = $('allMap').hidden = !r.ids?.length;
+  $('atlasAmap').href = $('allMap').href = markersURL((r.ids || []).map(i=>pts[i]));
+  $('atlasShareFoot').disabled = $('whole').disabled = $('poster').disabled = $('atlasShare').disabled = !r.ids?.length;
   $('myFav').textContent = '☆ 我的收藏 ' + bookmarks.list(walk.city).length;
   $('count').textContent = pts.length + ' / 8 站';
   $('sync').disabled = !r.legs?.length;
@@ -268,6 +270,7 @@ function render() {
     : '地图可联网查路。历史时长仅供参考，其余未校准段按直距和步速估算。未含返程、用餐和排队。';
   leg = Math.max(0, Math.min(leg, (r.legs?.length || 0) - 1));
   keyword = '';
+  detail=false;
   showMap();
   find();
 }
@@ -278,12 +281,17 @@ function url(path, params) {
 }
 function showMap(force = false) {
   let r = result,
-    route = !keyword && r.legs?.length > 0,
+    overview = !keyword && !detail && !!r.ids?.length,
+    route = !overview && !keyword && r.legs?.length > 0,
     center = pts.find((p) => !p.closed) || walk.points[0],
     u,
     nav;
   let name = (p) => spot(p) + ',' + p[0].replace(/[,;]/g, ' ');
-  if (route) {
+  $('map').hidden=$('nav').hidden=$('mode').hidden=overview;
+  previewRoute(overview?r.ids.map(i=>pts[i]):[],r.legs||[],web,force);
+  if(overview) {
+    $('mapTitle').textContent=walk.city+' · 全程 '+r.ids.length+' 站';
+  } else if (route) {
     let a = at(leg),
       b = at(leg + 1),
       mode = $('mode').value;
@@ -306,10 +314,10 @@ function showMap(force = false) {
     $('mapTitle').textContent = '高德查找 · ' + key;
   }
   $('mode').disabled = !route;
-  $('nav').href = nav;
+  if(nav) $('nav').href = nav;
   $('nav').textContent = route ? '高德本段导航 ↗' : '高德搜索 ↗';
-  if (force || $('map').src !== u) $('map').src = u;
-  $('legs').innerHTML = (r.legs || [])
+  if (u && (force || $('map').src !== u)) $('map').src = u;
+  $('legs').innerHTML = (r.ids?.length ? '<button data-leg="all" class="'+(overview?'on':'')+'">全程</button>' : '') + (r.legs || [])
     .map(
       (l, i) =>
         '<button data-leg="' +
@@ -324,7 +332,7 @@ function showMap(force = false) {
     )
     .join('');
   document.querySelectorAll('.jump').forEach((b, i) => b.classList.toggle('active', route && i === leg));
-  $('correct').innerHTML =
+  $('correct').innerHTML = overview ? r.ids.map((i,k)=>'<b>'+(k+1)+'</b> '+esc(pts[i][0])).join(' → ') :
     route && $('mode').value === 'walk'
       ? '<form class="line spread" id=fix><span>排程采用 ' +
         r.legs[leg].min +
@@ -521,20 +529,63 @@ function updateStars() {
     el.setAttribute('aria-label',(picked?'取消收藏':'收藏')+point[0]);
   }
 }
-const explore = mode => openPlaces({
+// Geometry previews leave the planned order, dwell times and budget intact.
+// Only the explicit calibration action below changes the time model.
+const geometryCache=new Map();
+async function loadRoads(current,say,force=false) {
+  const planAtStart=result;
+  const valid=()=>current() && result===planAtStart;
+  const legs=planAtStart.legs || [];
+  let failed='';
+  for(let i=0;i<legs.length && valid();i++) {
+    const step=legs[i];
+    if(step.path?.length>1 && !force) continue;
+    const a=at(i), b=at(i+1), key=pair(a,b);
+    say('正在连接第 '+(i+1)+' → '+(i+2)+' 站 · 共 '+legs.length+' 段');
+    try {
+      if(force || !geometryCache.has(key)) {
+        if(geometryCache.size>=32) geometryCache.delete(geometryCache.keys().next().value);
+        const pending=api('walk',{from:spot(a),to:spot(b)}).then(data=>{
+          if(!data.path?.length) throw Error('无道路折线');
+          return data.path;
+        });
+        geometryCache.set(key,pending);
+        pending.catch(()=>{if(geometryCache.get(key)===pending) geometryCache.delete(key);});
+      }
+      const path=await geometryCache.get(key);
+      if(valid()) step.path=path;
+    } catch(e) {
+      failed=e.name==='WalkServiceError'?e.message:'部分路段暂不可用';
+      if(/限额|额度|频率|配额/.test(failed)) break;
+    }
+  }
+  if(valid() && !keyword && !detail) showMap();
+  return roadLegend(legs)+(failed?' · '+failed:'');
+}
+const explore = mode => refreshAtlas=openPlaces({
+  loadRoads, checkService,
+  startFresh:()=>{
+    const previous={pts,routes,online};
+    pts=[]; routes={};
+    render();
+    return ()=>{
+      ({pts,routes,online}=previous);
+      render();
+    };
+  },
   $, bookmarks, choose:addPoint, toggle:togglePlace,
   remove:i=>{ const before=summaryOfPlan();pts.splice(i,1);render();reportChange(before); },
   read:()=>({walk,walks,sites,online,pts,ids:result.ids||[],legs:result.legs||[],matches,web,preview:previewVisit})
 },mode);
 $('overview').onclick=()=>explore('filtered');
-$('explore').onclick=()=>explore('all');
+$('routePreview').onclick=$('explore').onclick=()=>explore('all');
 $('myFav').onclick=()=>explore('saved');
 $('whole').onclick=()=>explore('trip');
-attachPoster({$,base,project,fit,markersURL,walkURL,
+attachPoster({$,base,project,fit,markersURL,walkURL,loadRoads,
   read:()=>({walk,points:result.ids.map(i=>pts[i]),legs:result.legs,start:$('start').value,
     end:clock(startMin()+result.time),total:result.time,buffer:+$('buffer').value,speed:+$('speed').value,web})
 });
-$('atlasShare').onclick=()=>$('poster').click();
+$('atlasShareFoot').onclick=$('atlasShare').onclick=$('poster').onclick;
 $('about').onclick = () => {
   info(
     '数据说明与扩展',
@@ -620,7 +671,8 @@ document.addEventListener('click', (e) => {
   if (add != null) return addPoint(matches[add]);
   if (k != null) {
     keyword = '';
-    leg = +k;
+    detail=k!=='all';
+    if(detail) leg = +k;
     showMap();
     if (innerWidth <= 1050) $('mapTitle').scrollIntoView({ block: 'start' });
     return;
@@ -788,13 +840,18 @@ loadLibrary().then((data) => {
     [...new Set(sites.map((s) => s.type))].map((kind) => '<option>' + esc(kind) + '</option>').join('');
   $('category').parentElement.hidden = walk.city !== '上海' || !sites.length;
   render();
+  refreshAtlas?.();
 });
-if (location.protocol !== 'file:')
-  api('status', {})
-    .then((r) => {
-      if (r.enabled) {
-        web = true;
-        $('status').textContent = '已配置高德 Web 服务。联网校准每次最多查询 7 段，消耗接口配额。';
-      }
-    })
-    .catch(() => {});
+async function checkService() {
+  if(location.protocol==='file:') return;
+  try {
+    web=!!(await api('status',{})).enabled;
+    if(web) {
+      $('status').textContent='高德已连接。地图选点会查询步行道路，点“联网校准步行”可更新用时并重排。';
+      if(!detail && !keyword) showMap();
+    }
+  } catch {
+    $('status').textContent='暂时无法连接地图服务，可在地图选点中重试。';
+  }
+}
+checkService().then(()=>{ if(web) refreshAtlas?.(); });

@@ -946,3 +946,56 @@ header { border-top: 3px solid var(--accent); gap: 12px; }
 }
 
 #choices button[hidden] {display:none;}
+
+#map[hidden], #routePreview[hidden], #routeLegend[hidden], #mode[hidden], #nav[hidden],
+#atlasAmap[hidden], #localMap[hidden], #atlasRetry[hidden], #correct:empty { display:none; }
+#routePreview {
+  position:relative; display:block; width:100%; padding:0; overflow:hidden;
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--pale) 1px,transparent 1px),linear-gradient(90deg,var(--pale) 1px,transparent 1px);
+  background-size:36px 36px;
+}
+#routePreview > span {
+  position:absolute; right:8px; top:8px; background:#fffefa; border:1px solid var(--line);
+  color:var(--deep); border-radius:8px; padding:4px 8px;
+}
+#routePlot {width:100%; display:block; height:auto;}
+#routePlot .trip {stroke:var(--accent);stroke-width:5;stroke-dasharray:9 8;fill:none;}
+#routePlot .roadLine {stroke:var(--accent);stroke-width:6;stroke-linejoin:round;fill:none;}
+#routePlot circle {fill:var(--accent);stroke:white;stroke-width:4;}
+#routePlot text {fill:white;text-anchor:middle;font:bold 27px Arial;}
+#routePlot .halo, #plot .halo {fill:none;stroke:white;stroke-width:9;stroke-linejoin:round;opacity:.83;}
+#routeLegend {display:block;margin-top:6px;color:var(--deep);}
+#atlas .atlasHeader {position:sticky; top:-20px;z-index:2;background:#fffefa;padding:8px 0;gap:6px;}
+#atlasTitle {flex:1; margin:0; min-width:0;}
+.atlasSummary {flex-wrap:wrap;color:var(--deep);margin:6px 0 10px;gap:5px;}
+.atlasSummary a,#localMap {font-size:13px;white-space:nowrap;}
+@media (max-width:720px) {
+  #atlas .atlasHeader {top:-12px;}
+  #atlasTitle {font-size:16px;}
+  .atlasHeader button {padding:6px 8px;}
+  .atlasSummary {font-size:12px;}
+  #routePlot text {font-size:31px;}
+  #basemapState {overflow-wrap:anywhere;}
+}
+
+.mapPane { position:relative; }
+#mapPick:not([hidden]) {
+  position:absolute; top:6px; left:6px; right:6px; z-index:1; display:flex;
+  gap:5px; align-items:center; padding:6px; border-radius:10px; background:#fffefa;
+  box-shadow:0 2px 12px #15251c25; border:1px solid var(--line);
+}
+#mapPick b {flex:1;overflow-wrap:anywhere;max-height:3.2em;overflow:auto;}
+#mapPick button {padding:5px 7px;flex:none;}
+#plot .landmarkPin,#plot .closedPin {stroke-width:1;}
+#plot .chosen text {font-size:14px;}
+#correct {overflow-wrap:anywhere;}
+@media(max-width:720px) {
+  #mapPick {font-size:12px;}
+  #mapPick button {font-size:12px;padding:4px;}
+  #atlas .atlas-grid {grid-template-rows:minmax(228px,36dvh) minmax(170px,27dvh);}
+}
+
+.pinLeader { stroke:var(--deep); stroke-width:2; stroke-dasharray:2 2; }
+#plot .landmarkPin {fill:var(--sun);stroke:var(--deep);}
+#plot .chosen {stroke:#fff;stroke-width:2.5;}

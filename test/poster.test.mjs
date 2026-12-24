@@ -82,6 +82,8 @@ function setup(t) {
       this.children.push(node);
     }
     setAttribute() {}
+    focus() {}
+    select() {this.selected=true;}
     showModal() {
       this.open = true;
     }
@@ -105,7 +107,7 @@ function setup(t) {
   const oldNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const nav = {
     canShare: ({ files }) => files?.[0]?.type === 'image/png',
-    share: async (payload) => calls.push(['share', payload.files[0].type]),
+    share: async (payload) => calls.push(['share', payload.url ?? payload.files[0].type]),
     clipboard: { writeText: async (value) => calls.push(['copy', value]) },
   };
   Object.defineProperty(globalThis, 'document', {
@@ -208,4 +210,20 @@ test('closing the preview before the map resolves cancels the visible result', a
   finish({});
   await pending;
   assert.equal(dialog.find('img')[0].src, undefined);
+});
+
+test('offline map sharing sends just the itinerary pins and allows manual link copying',async t=>{
+  const {open,calls}=setup(t);
+  const dialog=await open(()=>({...route,web:false}));
+  const button=label=>dialog.find('button').find(b=>b.textContent===label);
+  const expected=markersURL(route.points);
+  assert.equal(dialog.find('a')[0].href,expected);
+  await button('复制地图链接').onclick();
+  assert.deepEqual(calls.at(-1),['copy',expected]);
+  await button('系统分享地图').onclick();
+  assert.deepEqual(calls.at(-1),['share',expected]);
+  navigator.clipboard=undefined;
+  await button('地图链接已复制').onclick();
+  assert.equal(dialog.find('textarea').find(el=>el.selected).value,expected);
+  dialog.close();
 });

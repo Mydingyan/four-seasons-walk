@@ -95,3 +95,122 @@ export function walkURL(a,b) {
     from:mkPlace(a), to:mkPlace(b), mode:'walk', src:'sijimanbu', callnative:1,
   });
 }
+
+// The walking service may snap endpoints to a different building entrance.
+// Preserve those gaps as dashed connectors, never as verified roads.
+export function routeLines(points, legs) {
+  const lines = [];
+  legs.forEach(({path}, i) => {
+    const a = points[i], b = points[i+1];
+    if (!path || path.length < 2) {
+      lines.push({coords:[a,b],road:false});
+      return;
+    }
+    const connect = (x,y) => {
+      if (x[0] !== y[0] || x[1] !== y[1]) lines.push({coords:[x,y],road:false});
+    };
+    connect(a,path[0]);
+    lines.push({coords:path,road:true});
+    connect(path.at(-1),b);
+  });
+  return lines;
+}
+
+export function makeSvg(tag,attrs,parent) {
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  parent.append(el);
+  return el;
+}
+export function paintRoads(parent,view,stops,legs) {
+  const lines=routeLines(stops.map(p=>p.slice(1,3)),legs).map(({coords,road})=>({
+    points:coords.map(c=>project(c,view).join(',')).join(' '),class:road?'roadLine':'trip'
+  }));
+  for(const {points} of lines) makeSvg('polyline',{points,class:'halo'},parent);
+  for(const line of lines) makeSvg('polyline',line,parent);
+}
+export function roadLegend(legs) {
+  if (!legs.length) return '单站游览';
+  const count=legs.filter(l=>l.path?.length>1).length;
+  return count ? '高德步行道路 '+count+'/'+legs.length+' 段 · 虚线为示意连接'
+               : '虚线为站序示意，未取得步行道路';
+}
+
+// Deduplicate only concurrent requests. Keep just the last background in memory.
+let lastBase;
+export function mapBackground(view,force=false) {
+  const key=JSON.stringify(view);
+  if(!force && key===lastBase?.key) return lastBase.pending;
+  const pending=base(view).then(img=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=img.naturalWidth;
+    canvas.height=img.naturalHeight;
+    canvas.getContext('2d').drawImage(img,0,0);
+    return canvas.toDataURL();
+  }).catch(error=>{
+    if(lastBase?.pending===pending) lastBase=undefined;
+    throw error;
+  });
+  lastBase={key,pending};
+  return pending;
+}
+
+// Fan out only overlapping station numbers. Leaders end at the real location.
+export function stationPins(parent, view, coords, radius) {
+  const used=[];
+  const gap=2*radius+4;
+  return coords.map(coord=>{
+    const [x,y]=project(coord,view);
+    if(x<0||x>view.w||y<0||y>view.h-34) return [x,y];
+    for(let ring=0;ring<=4;ring++) {
+      const n=ring?8*ring:1;
+      for(let i=0;i<n;i++) {
+        const angle=i*2*Math.PI/n;
+        const u=x+ring*gap*Math.cos(angle),v=y+ring*gap*Math.sin(angle);
+        if(u<radius||u>view.w-radius||v<radius||v>view.h-radius-34) continue;
+        if(used.some(([a,b])=>Math.hypot(a-u,b-v)<gap-0.1)) continue;
+        used.push([u,v]);
+        if(ring) makeSvg('line',{x1:x,y1:y,x2:u,y2:v,class:'pinLeader'},parent);
+        return [u,v];
+      }
+    }
+    return [x,y];
+  });
+}
+
+export function createRoutePreview($) {
+  const svg=$('routePlot');
+  let generation=0;
+  return function preview(stops,legs,web,force=false) {
+    const current=++generation;
+    $('routePreview').hidden=$('routeLegend').hidden=!stops.length;
+    svg.replaceChildren();
+    if(!stops.length) return;
+    const coords=stops.map(p=>p.slice(1,3));
+    const view=fit([...coords,...legs.flatMap(l=>l.path||[])],800,560,76);
+    const label=stops.map((p,i)=>(i+1)+' '+p[0]).join(' → ');
+    $('routePreview').setAttribute('aria-label',label+'，打开地图选点');
+    const layer=makeSvg('svg',{width:800,height:560},svg);
+    const legend=$('routeLegend');
+    function paint(background,state) {
+      if(current!==generation) return;
+      layer.replaceChildren();
+      if(background) makeSvg('image',{x:0,y:0,width:800,height:560,href:background},layer);
+      const route=makeSvg('svg',{width:800,height:528,overflow:'hidden'},layer);
+      paintRoads(route,view,stops,legs);
+      stationPins(route,view,coords,24).forEach(([x,y],i)=>{
+        const g=makeSvg('g',{transform:'translate('+x+','+y+')'},route);
+        makeSvg('title',{},g).textContent=stops[i][0];
+        makeSvg('circle',{r:24},g);
+        makeSvg('text',{x:0,y:10},g).textContent=String(i+1);
+      });
+      legend.textContent=state+' · '+roadLegend(legs);
+    }
+    paint(null,web?'正在加载底图':'坐标示意');
+    if(web && typeof Image!=='undefined') setTimeout(async()=>{
+      if(current!==generation) return;
+      try { paint(await mapBackground(view,force),'高德底图'); }
+      catch(e) { paint(null,e.message); }
+    },450);
+  };
+}

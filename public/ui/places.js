@@ -1,6 +1,6 @@
 import { spot, metres } from '../core/engine.js';
 import { isClosedPoint, catalogMatches } from './catalog.js';
-import { project, unproject, fit, base, walkURL } from './mapkit.js';
+import { project, unproject, fit, mapBackground, makeSvg, stationPins, paintRoads, roadLegend, walkURL } from './mapkit.js';
 
 export const placeId = p => JSON.stringify(p.slice(0,3));
 export function createBookmarks(storage = () => localStorage) {
@@ -50,19 +50,15 @@ export function locationsFor(state, mode, bookmarks) {
   return [...keyed.values()];
 }
 
-export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
+export function openPlaces({$,read,bookmarks,choose,toggle,remove, loadRoads, checkService, startFresh}, startMode) {
   const modal=$('atlas'), svg=$('plot'), search=$('atlasSearch'), list=$('atlasList');
   const compact = innerWidth < 720;
   const width = compact ? 480 : 800, height = compact ? 340 : 560;
   let mode=startMode, view, focus, limit=40, gen=0, timer, image, lastKey='', positions=[];
   const coord=p=>p.slice(1,3);
   const centerOf=p=>project(coord(p),view);
-  function node(tag,attrs,parent=svg) {
-    const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
-    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
-    parent.append(el);
-    return el;
-  }
+  const node=(tag,attrs,parent=svg)=>makeSvg(tag,attrs,parent);
+  let forceBase=false, following=true, roadId=0, undo;
   function button(label,fn) {
     const el=document.createElement('button');
     el.textContent=label;
@@ -75,24 +71,26 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
     return needle ? all.filter(p=>p[0].toLowerCase().includes(needle)) : all;
   }
   function mapImage() {
-    const k=JSON.stringify(view);
+    const k=JSON.stringify([view,read().web]);
     if (lastKey===k) return;
     lastKey=k;
     const id=++gen;
     if(timer) clearTimeout(timer);
     image=null;
-    $('basemapState').textContent=read().web?'正在加载高德底图…':'坐标示意 · 无在线底图';
+    const offline=location.protocol==='file:';
+    $('localMap').hidden=!offline;
+    $('atlasRetry').hidden=offline;
+    $('basemapState').textContent=read().web?'正在加载高德底图…':
+      offline?'离线文件 · 坐标示意':'坐标示意 · 请检查高德服务配置或重试';
     if (!read().web) return;
     timer=setTimeout(async()=>{
       if (id!==gen || !modal.open) return;
       try {
-        const img=await base(view);
+        const pending=mapBackground(view,forceBase);
+        forceBase=false;
+        const dataUrl=await pending;
         if(id!==gen || !modal.open) return;
-        const surface=document.createElement('canvas');
-        surface.width=img.naturalWidth;
-        surface.height=img.naturalHeight;
-        surface.getContext('2d').drawImage(img,0,0);
-        image=surface.toDataURL();
+        image=dataUrl;
         $('basemapState').textContent='高德底图 · 点位由本应用标注';
         drawMap();
       } catch(e) {
@@ -108,41 +106,36 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
     const layer=node('g',{'clip-path':'url(#pinArea)'});
     const inBounds=([x,y])=>x>0&&x<width&&y>0&&y<height-34;
     const visible=data();
-    const grouped=new Map();
-    for(const p of mode==='trip'?[]:visible) {
-      const [x,y]=centerOf(p);
-      if(!inBounds([x,y])) continue;
-      const unit=compact?35:29;
-      const g=[Math.floor(x/unit),Math.floor(y/unit)].join(',');
-      if(!grouped.has(g)) grouped.set(g,[]);
-      grouped.get(g).push(p);
-    }
+    const showRoute=(mode==='trip'||mode==='all')&&!search.value;
+    const active=new Set(stops.map(placeId));
+    if(showRoute) paintRoads(layer,view,stops,legs);
     positions=[];
     function pin(group,x,y,label,cls,r) {
       const g=node('g',{transform:'translate('+x+','+y+')',class:'pinTarget '+cls},layer);
-      node('title',{},g).textContent=group.length>1 ? group.length+' 个地点，点击展开' : group[0][0];
+      node('title',{},g).textContent=group[0][0];
       node('circle',{r},g);
       if(label) node('text',{x:0,y:5},g).textContent=label;
       positions.push({x,y,group,r});
     }
     const picked=focus;
-    for (const group of grouped.values()) {
-      const saved=group.find(p=>bookmarks.has(walk.city,p));
-      const [x,y]=centerOf(group[0]);
-      pin(group,x,y,group.length>1?String(group.length):saved?'★':'',
-        saved?'savedPin':group.length>1?'clusterPin':isClosedPoint(group[0])?'closedPin':'landmarkPin',
-        group.length>1?15:saved?12:compact?9:7);
-    }
-    for(let i=0;mode==='trip' && !search.value && i<legs.length;i++) {
-      const leg=legs[i], road=leg.path?.length>1;
-      const points=road?leg.path.map(x=>project(x,view)):[centerOf(stops[i]),centerOf(stops[i+1])];
-      node('polyline',{points:points.map(c=>c.join(',')).join(' '),class:road?'roadLine':'trip'},layer);
-    }
-    for (const p of mode==='trip'?visible:[]) {
+    // Every available place gets its own marker. The list is paginated independently.
+    const dense=visible.length>100 && view.zoom<14;
+    for(const p of mode==='trip'?[]:visible) {
+      if(showRoute && active.has(placeId(p))) continue;
       const [x,y]=centerOf(p);
       if(!inBounds([x,y])) continue;
-      const order=stops.indexOf(p);
-      pin([p],x,y,String(order+1),'chosen',15);
+      const saved=bookmarks.has(walk.city,p);
+      pin([p],x,y,saved?'★':'',saved?'savedPin':isClosedPoint(p)?'closedPin':'landmarkPin',
+        saved?11:dense?4:compact?9:7);
+    }
+    if(showRoute || mode==='trip') {
+      const radius=dense?12:16;
+      const marked=search.value?visible:stops;
+      const offsets=stationPins(layer,view,marked.map(coord),radius);
+      marked.forEach((p,i)=>{
+        const [x,y]=offsets[i];
+        if(inBounds([x,y])) pin([p],x,y,String(stops.indexOf(p)+1),'chosen',radius);
+      });
     }
     if(picked) {
       const [cx,cy]=centerOf(picked);
@@ -155,10 +148,19 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
   function drawList() {
     const {walk,pts,ids,legs,preview}=read();
     const candidates=data();
-    if(focus && mode!=='trip') candidates.sort((a,b)=>
-      (placeId(a)===placeId(focus)?-1:placeId(b)===placeId(focus)?1:metres(focus,a)-metres(focus,b)));
+    if(focus && mode!=='trip') {
+      const key=placeId(focus);
+      const distance=p=>placeId(p)===key?-1:metres(focus,p);
+      candidates.sort((a,b)=>distance(a)-distance(b));
+    }
     $('atlasTitle').textContent=walk.city+' · '+({all:walk.kind==='red'?'红色地标':'四季地标',saved:'我的收藏',trip:'全程路线',filtered:'筛选结果'})[mode];
+    $('mapNew').textContent=undo?'还原原路线':'从零选点';
+    $('mapNew').disabled=!undo&&!pts.length;
+    $('alongRoute').disabled=!ids.length;
     $('atlasCount').textContent=candidates.length+' 处 · 已选 '+pts.length+'/8 · 排入 '+ids.length+' 站';
+    const pick=$('mapPick');
+    pick.replaceChildren();
+    pick.hidden=true;
     list.replaceChildren();
     const fragment=document.createDocumentFragment();
     if(!candidates.length) list.textContent=search.value?'未找到匹配地点。':mode==='saved'?'本城尚无收藏。点地图上的地标，再点“收藏”。':mode==='trip'?'暂无可行路线，请调整时长或必去设置。':'没有可选地点。';
@@ -168,6 +170,7 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
       const row=document.createElement('div');
       row.className='placeCard'+(focus&&placeId(p)===placeId(focus)?' focused':'');
       const heading=button((k>=0?(k+1)+' · ':'')+p[0],()=>{
+        following=false;
         focus=p;
         view={...view,center:coord(p),zoom:Math.max(15,view.zoom)};
         refresh();
@@ -198,10 +201,22 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
         const placed=updated.ids.some(j=>placeId(updated.pts[j])===placeId(p));
         $('atlasTip').textContent=i>=0?'已移出本次行程，收藏状态不变。':placed?'已加入并重排，点击“全程路线”查看。':isClosedPoint(p)?'该站有停开提示，已暂停。':'已加入候选，当前时间或必去条件未能排入。';
         if(mode==='trip'||mode==='filtered') refit(); else refresh();
+        requestRoads();
       });
       add.className=i>=0?'':'primary';
       add.disabled=duplicate||(i<0&&pts.length>=8);
       add.setAttribute('aria-label',add.textContent+' '+p[0]);
+      if(focus && placeId(focus)===placeId(p)) {
+        const title=document.createElement('b');
+        title.textContent=p[0];
+        const quickAdd=button(add.textContent,add.onclick);
+        quickAdd.className=add.className;
+        quickAdd.disabled=add.disabled;
+        const dismiss=button('×',()=>{focus=null;refresh();});
+        dismiss.setAttribute('aria-label','关闭地点操作');
+        pick.append(title,button(star.textContent,star.onclick),quickAdd,dismiss);
+        pick.hidden=false;
+      }
       actions.append(star,add);
       row.append(actions);
       if(mode==='trip'&&k>=0&&legs[k]) {
@@ -229,7 +244,8 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
   function refit() {
     limit=40; focus=null;
     let coords=data().map(coord);
-    if(mode==='trip'&&!search.value) coords.push(...read().legs.flatMap(l=>l.path||[]));
+    following=true;
+    if((mode==='trip'||mode==='all')&&!search.value) coords.push(...read().legs.flatMap(l=>l.path||[]));
     if(!coords.length) coords=read().walk.points.map(coord);
     view=fit(coords,width,height,58);
     refresh();
@@ -237,20 +253,59 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
   function setMode(next) {
     mode=next;
     search.value='';
-    $('atlasTip').textContent=next==='trip'?'实线为已查询的步行道路，虚线仅示顺序。返回主界面点“联网校准步行”可查道路。':next==='saved'?'收藏按城市保存在当前浏览器。切换栏目仍可用，收藏不会占用行程名额。':'点击圆点选地标，数字表示聚合数量，点击展开。灰点含停开提示，出发前请核实。';
+    $('atlasTip').textContent=next==='trip'?'全程按站序连接。点“全部地标”在沿线加站。':next==='saved'?'收藏按城市保存在当前浏览器。切换栏目仍可用，收藏不会占用行程名额。':'圆点是地标，数字是行程站序。点密集处可放大选点，灰点含停开提示。';
     refit();
   }
   function zoom(by) {
+    following=false;
     view={...view,zoom:Math.min(17,Math.max(1,view.zoom+by)),center:focus?coord(focus):view.center};
     refresh();
   }
-  $('fit').onclick=()=>setMode('all');
-  $('fitChosen').onclick=()=>setMode('trip');
+  $('mapNew').onclick=()=>{
+    if(undo) {undo();undo=null;}
+    else undo=startFresh();
+    setMode('all');
+    $('atlasTip').textContent=undo?'第一个加入的可用地点为起点。关闭地图前可点“还原原路线”。':'已还原路线，收藏保留。';
+    requestRoads();
+  };
+  $('alongRoute').onclick=()=>{
+    mode='all'; focus=null; limit=40; search.value=''; following=false;
+    const {ids,pts,legs}=read();
+    if(!ids.length) return setMode('all');
+    view=fit([...ids.map(i=>coord(pts[i])),...legs.flatMap(l=>l.path||[])],width,height,72);
+    $('atlasTip').textContent='编号是已排站点，点沿线圆点加站或收藏。点“全部地标”回到全市。';
+    refresh();
+    requestRoads();
+  };
   $('onlyFav').onclick=()=>setMode('saved');
   $('useFilters').onclick=()=>setMode('filtered');
   $('zoomIn').onclick=()=>zoom(1);
   $('zoomOut').onclick=()=>zoom(-1);
-  $('atlasRetry').onclick=()=>{lastKey='';refresh();};
+  async function requestRoads(force=false) {
+    const id=++roadId;
+    const current=()=>id===roadId && modal.open;
+    const say=text=>{if(current()) $('roadState').textContent=text;};
+    const {ids,legs}=read();
+    say(!ids.length?'点击地标开始选站':roadLegend(legs));
+    if(!read().web || !legs.length || !['all','trip'].includes(mode)) return;
+    const status=await loadRoads(current,say,force);
+    if(!current()) return;
+    if(mode==='trip' && following && !search.value) refit();
+    else drawMap();
+    say(status);
+  }
+  function reloadMap(force=false) {
+    forceBase=force;
+    lastKey='';
+    refresh();
+    return requestRoads(force);
+  }
+  $('atlasRetry').onclick=async()=>{
+    if(!read().web) await checkService();
+    if(modal.open) return reloadMap(true);
+  };
+  $('fit').onclick=()=>{setMode('all');requestRoads();};
+  $('fitChosen').onclick=()=>{setMode('trip');requestRoads();};
   search.value='';
   search.oninput=refit;
   const local=e=>{
@@ -268,21 +323,20 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
     if(!down||!e.isPrimary) return;
     const [x,y]=local(e), dx=x-down[0],dy=y-down[1];
     down=null;
+    following=false;
     if(Math.hypot(dx,dy)>8) {
       const c=unproject([width/2-dx,height/2-dy],view);
       if(c[0]<73||c[0]>136||c[1]<3||c[1]>54) return;
       focus=null;
       view={...view,center:c};
     } else {
-      const dist=p=>Math.hypot(p.x-x,p.y-y);
-      const hit=positions.slice().reverse().filter(p=>dist(p)<p.r+7).sort((a,b)=>dist(a)-dist(b))[0];
-      if(hit) {
-        focus=hit.group[0];
-        if(hit.group.length>1 && view.zoom<17) {
-          const shared=hit.group.every(p=>spot(p)===spot(focus));
-          view={...view,center:coord(focus),zoom:shared?17:Math.min(17,view.zoom+2)};
-        }
-        $('atlasTip').textContent=focus[0]+(hit.group.length>1?' 等 '+hit.group.length+' 处，列表已按距离排序。':' · 可收藏或加入本次行程。');
+      const distAt=p=>Math.hypot(p.x-x,p.y-y);
+      const hits=positions.filter(p=>distAt(p)<=Math.max(p.r+7,compact?20:12)).sort((a,b)=>distAt(a)-distAt(b));
+      if(hits.length) {
+        focus=hits[0].group[0];
+        const dense=hits.length>1 && view.zoom<17 && mode!=='trip';
+        if(dense) view={...view,center:coord(focus),zoom:Math.min(17,view.zoom+3)};
+        $('atlasTip').textContent=focus[0]+(hits.length>1?' · 附近 '+hits.length+' 处，列表可逐个选站。':' · 可收藏或加入本次行程。');
       } else {
         const c=unproject([x,y],view);
         focus=data().sort((a,b)=>metres(a,['',...c])-metres(b,['',...c]))[0];
@@ -294,7 +348,21 @@ export function openPlaces({$,read,bookmarks,choose,toggle,remove}, startMode) {
   svg.setAttribute('viewBox','0 0 '+width+' '+height);
   $('pinClip').setAttribute('width',width);
   $('pinClip').setAttribute('height',height-32);
-  modal.onclose=()=>{gen++;if(timer) clearTimeout(timer);};
+  modal.onclose=()=>{gen++;roadId++;undo=null;if(timer) clearTimeout(timer);};
+  svg.onwheel=e=>{
+    if(!e.deltaY) return;
+    e.preventDefault();
+    following=false;
+    const pos=local(e), target=unproject(pos,view);
+    const next={...view,zoom:Math.max(1,Math.min(17,view.zoom+(e.deltaY<0?1:-1)))};
+    const [x,y]=project(target,next);
+    const center=unproject([width/2+x-pos[0],height/2+y-pos[1]],next);
+    if(center[0]<73||center[0]>136||center[1]<3||center[1]>54) return;
+    view={...next,center};
+    refresh();
+  };
   modal.showModal();
   setMode(mode);
+  requestRoads();
+  return ()=>{if(modal.open) {if(following) refit(); requestRoads();}};
 }

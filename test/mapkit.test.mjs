@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fit,project,unproject,base,markersURL,walkURL} from '../public/ui/mapkit.js';
+import {stationPins,routeLines,fit,project,unproject,base,markersURL,walkURL} from '../public/ui/mapkit.js';
 
 const route = [[121.484647,31.266045],[121.483639,31.264816],[121.481035,31.263586]];
 const view = fit(route,900,600,60);
@@ -79,4 +79,25 @@ test('base returns decoded image after a same-origin request and releases blob U
   assert.equal(options.mode,'same-origin');
   assert.ok(img instanceof Image && img.decoded);
   assert.equal(release.mock.calls[0].arguments[0],img.src);
+});
+
+test('walking entrances and missing segments stay connected using dashed links',()=>{
+  const start=[121.4845,31.266],end=[121.4835,31.2647];
+  const lines=routeLines(route,[{path:[start,end]},{}]);
+  assert.deepEqual(lines.map(l=>l.road),[false,true,false,false]);
+  assert.deepEqual(lines[0].coords[0],route[0]);
+  assert.deepEqual(lines.at(-1).coords.at(-1),route.at(-1));
+  for(let i=1;i<lines.length;i++) assert.deepEqual(lines[i].coords[0],lines[i-1].coords.at(-1));
+});
+
+test('nearby route numbers spread out on a city view while preserving original coordinates', t=>{
+  const leaders=[];
+  const doc=globalThis.document;
+  globalThis.document={createElementNS:()=>({setAttribute(k,v){this[k]=v;}})};
+  t.after(()=>{if(doc) globalThis.document=doc; else delete globalThis.document;});
+  const pins=stationPins({append:l=>leaders.push(l)},{...view,zoom:8},route,16);
+  assert.equal(leaders.length,2);
+  for(let i=0;i<pins.length;i++) for(let j=0;j<i;j++)
+    assert.ok(Math.hypot(pins[i][0]-pins[j][0],pins[i][1]-pins[j][1])>=35);
+  assert.equal(leaders[0].x1,project(route[1],{...view,zoom:8})[0]);
 });
