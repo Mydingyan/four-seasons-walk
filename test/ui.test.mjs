@@ -264,3 +264,102 @@ test('bookmarks survive reloads, respect cities, and fail gracefully if storage 
   assert.match(temporary.toggle('上海',p),/仅本次/);
   assert.equal(temporary.has('上海',p),true);
 });
+
+test('both collections allow typing Shanghai streets, seasons and an unlisted offline request safely', async () => {
+  const {els:e}=launch(await buildOffline(),'?kind=red');
+  for(const [q,name] of [
+    ['思南路','思南路'],['甜爱路','甜爱路'],['山阴路','山阴路'],['安福路','安福路'],
+    ['淮海路','淮海路'],['杨浦滨江','杨浦滨江'],['春天赏花','顾村公园'],['秋叶','世纪公园']
+  ]) {
+    e.words.value=q;
+    await e.words.onkeydown({key:'Enter',preventDefault(){}});
+    assert.ok(e.title.textContent.startsWith(name),q);
+    assert.ok(e.timeline.innerHTML.includes('<b>'));
+    assert.match(e.location.textContent,/四季街区/);
+  }
+  assert.match(e.choiceTabs.innerHTML,/热门街区/);
+  const original=e.timeline.innerHTML;
+  e.words.value='愚园路散步';
+  await e.ask.onsubmit({preventDefault(){}});
+  assert.equal(e.timeline.innerHTML,original);
+  assert.match(e.feedback.textContent,/未找到起点.*愚园路.*保留/);
+  assert.ok(e.builder.open);
+});
+
+test('red form combines filters, pins a required stop and reports conflicting constraints without losing work', async () => {
+  const {els:e,click}=launch(await buildOffline());
+  click({kind:'red'});
+  assert.equal(e.builder.open,true);
+  assert.match(e.district.innerHTML,/崇明区/);
+  assert.match(e.interest.innerHTML,/抗战记忆/);
+  const generate=()=>e.buildTrip.onsubmit({preventDefault(){}});
+  Object.assign(e.district,{value:'虹口区'});
+  e.interest.value='文学出版';
+  e.audience.value='学生';
+  e.duration.value='120';
+  e.anchor.value='内山书店旧址';
+  e.requiredStop.value='鲁迅墓';
+  e.radius.value='1800';
+  e.depart.value='13:00';
+  await generate();
+  assert.match(e.title.textContent,/内山.*文学出版/);
+  assert.match(e.timeline.innerHTML,/13:00.*内山书店旧址.*鲁迅墓.*已必去/);
+  assert.equal(e.speed.value,'3');
+  assert.equal(e.buffer.value,5);
+  const original=e.timeline.innerHTML;
+  e.radius.value='100';
+  await generate();
+  assert.equal(e.timeline.innerHTML,original);
+  assert.match(e.feedback.textContent,/半径.*保留/);
+  assert.equal(e.generate.disabled,false);
+  e.clearCriteria.onclick();
+  assert.equal(e.requiredStop.value,'');
+  assert.equal(e.timeline.innerHTML,original);
+});
+
+test('unlisted streets resolve by name and nearby category, origin can change, variants reuse results', async () => {
+  const calls=[];
+  const mock=async path=>{
+    const url=new URL(path,'http://localhost'),q=url.searchParams;
+    calls.push(url);
+    const offset=q.get('center')?.startsWith('121.431')?0.011:0;
+    const data=url.pathname==='/api/status'?{enabled:true}:url.pathname==='/api/search'?
+      [['愚园路',121.42,31.22,10,'高德在线 · 静安区'],['愚园路',121.431,31.22,10,'高德在线 · 长宁区']]:
+      q.get('q')==='咖啡'?[['测试咖啡',121.422+offset,31.221,20,'高德在线 · 上海市']]:
+      Array.from({length:12},(_,i)=>['测试洋房'+i,121.421+0.0004*i+offset,31.22,20,'高德在线 · 上海市']);
+    return {ok:true,json:async()=>data};
+  };
+  const {els:e}=launch(await buildOffline(),'',mock);
+  await new Promise(resolve=>setImmediate(resolve));
+  e.words.value='周六下午想去愚园路散步，喜欢老洋房、咖啡馆和拍照，预计两小时';
+  await e.ask.onsubmit({preventDefault(){}});
+  assert.equal(calls[1].searchParams.get('q'),'愚园路');
+  assert.equal(calls[2].pathname,'/api/nearby');
+  assert.equal(calls[2].searchParams.get('type'),'walk');
+  assert.match(e.timeline.innerHTML,/14:00.*愚园路/);
+  assert.match(e.timeline.innerHTML,/测试咖啡/);
+  assert.match(e.timeline.innerHTML,/洋房/);
+  assert.equal(e.alternativeLabel.hidden,false);
+  const before=calls.length;
+  await e.different.onclick();
+  assert.equal(calls.length,before);
+  e.alternatives.value='1';
+  await e.alternatives.onchange();
+  assert.equal(calls.at(-1).searchParams.get('center'),'121.431,31.22');
+  assert.match(e.timeline.innerHTML,/长宁区/);
+});
+
+test('switching collection during an outstanding lookup prevents a late replacement',async()=>{
+  let release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const mock=async path=>({ok:true,json:async()=>path.startsWith('/api/status')?{enabled:true}:await wait});
+  const {els:e,click}=launch(await buildOffline(),'',mock);
+  await new Promise(resolve=>setImmediate(resolve));
+  e.words.value='愚园路附近逛逛';
+  const pending=e.ask.onsubmit({preventDefault(){}});
+  click({kind:'red'});
+  release([['愚园路',121.42,31.22,20,'高德在线']]);
+  await pending;
+  assert.match(e.location.textContent,/上海红途/);
+  assert.equal(e.generate.disabled,false);
+});

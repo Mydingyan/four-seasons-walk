@@ -3,6 +3,60 @@ import assert from 'node:assert/strict';
 import { createAmap, ApiError } from '../server/amap.mjs';
 
 const cfg = { key:'fixture', dailyLimit:10, qps:100 };
+test('nearby walk applies defaults, geodesic distance, sorting and deduplication', async () => {
+  const query = createAmap(cfg, async url => {
+    assert.equal(url.pathname,'/v3/place/around');
+    assert.equal(url.searchParams.get('location'),'121.48,31.2');
+    assert.equal(url.searchParams.get('sortrule'),'distance');
+    assert.equal(url.searchParams.get('radius'),'1500');
+    assert.match(url.searchParams.get('keywords'),/公园/);
+    return Response.json({status:'1',pois:[
+      {name:'超出范围',location:'121.48,31.22',distance:'10'},
+      {name:'湖滨公园',location:'121.48,31.21'},
+      {name:'入口重复',location:'121.48,31.21'},
+      {name:'街心公园',location:'121.48,31.201',cityname:'上海市',adname:'黄浦区',address:'示例路',id:'a'},
+      {name:'同一地点',location:'121.48,31.202',id:'a'},
+      {name:'无效',location:'0,0'}, {location:'121.48,31.2'}
+    ]});
+  });
+  const places = await query('nearby',new URLSearchParams({center:'121.48,31.2'}));
+  assert.deepEqual(places.map(p=>p[0]),['街心公园','湖滨公园']);
+  assert.deepEqual(places[0],['街心公园',121.48,31.201,20,'高德在线 · 直线约 111 米 · 上海市 黄浦区 示例路']);
+});
+
+test('custom walk terms replace the preset and support non-sightseeing points', async () => {
+  const query = createAmap(cfg, async url => {
+    assert.equal(url.searchParams.get('keywords'),'咖啡馆|书店');
+    assert.equal(url.searchParams.has('types'),false);
+    return Response.json({status:'1',pois:[{name:'江畔咖啡馆',location:'121.48,31.201',adname:'徐汇区',address:[]}]});
+  });
+  const result = await query('nearby',new URLSearchParams({center:'121.48,31.2',q:'咖啡馆、书店'}));
+  assert.equal(result[0][0],'江畔咖啡馆');
+  assert.match(result[0][4],/徐汇区/);
+});
+
+test('nearby red rejects commercial hits, accepts multiple terms, limits to 20', async () => {
+  const query = createAmap(cfg, async url => {
+    assert.equal(url.searchParams.get('keywords'),'会址|纪念馆|故居');
+    return Response.json({status:'1',pois:[
+      {name:'纪念馆咖啡馆',location:'121.48,31.201'},
+      {name:'某某旧址',typecode:'060100',location:'121.48,31.202'},
+      {name:'普通路口',location:'121.48,31.203'},
+      ...Array.from({length:22},(_,i)=>({name:'纪念馆'+i, location:'121.48,'+(31.2+i/10000).toFixed(6)}))
+    ]});
+  });
+  const places = await query('nearby',new URLSearchParams({center:'121.48,31.2',type:'red',q:'会址，纪念馆|故居、故居'}));
+  assert.deepEqual(places.map(p=>p[0]), Array.from({length:20},(_,i)=>'纪念馆'+i));
+});
+
+test('nearby validates input before consuming quota', async () => {
+  let calls = 0;
+  const query = createAmap(cfg, async () => {calls++; return Response.json({status:'1',pois:[]})});
+  for (const invalid of [{center:'0,0'},{radius:'0'},{radius:'50001'},{type:'mall'},{q:'1|2|3|4|5|6|7|8|9'},{q:'|'}]) {
+    await assert.rejects(query('nearby',new URLSearchParams({center:'121.48,31.2',...invalid})), e=>e.status===400);
+  }
+  assert.equal(calls,0);
+});
 const mapQuery = {center:'121.483912345,31.2', zoom:'15', w:'900', h:'600'};
 test('static base preserves original PNG/JPEG binary and does not add overlays', async () => {
   for (const [type, signature] of [['image/png','89504e470d0a1a0a'], ['image/jpeg','ffd8ff']]) {
@@ -66,10 +120,10 @@ test('invalid point and disabled key fail without upstream request', async () =>
 
 test('search output drops malformed POIs', async () => {
   const amap = createAmap({ key:'x', dailyLimit:10, qps:100 }, async()=>({ok:true,json:async()=>({status:'1',pois:[
-    {name:'馆',location:'121.48,31.26',address:'地址'},
+    {name:'馆',location:'121.48,31.26',cityname:'上海市',adname:'虹口区',address:'地址'},
     {name:'坏点',location:'not-coordinate'},
     {name:'',location:'121.49,31.26'}
   ]})}));
   const result = await amap('search', new URLSearchParams({city:'上海',q:'红色'}));
-  assert.deepEqual(result, [['馆',121.48,31.26,20,'高德在线 · 地址']]);
+  assert.deepEqual(result, [['馆',121.48,31.26,20,'高德在线 · 上海市 虹口区 地址']]);
 });

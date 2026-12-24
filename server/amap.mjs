@@ -14,6 +14,23 @@ function point(value) {
 }
 
 function queryFor(action, params) {
+  if (action === 'nearby') {
+    const location = point(params.get('center'))?.join(',');
+    const radius = params.get('radius') || '1500';
+    const type = params.get('type') || 'walk';
+    const q = params.get('q')?.trim() || '';
+    if (!location || !/^[1-9]\d{0,4}$/.test(radius) || Number(radius) > 50000 || !['walk','red'].includes(type)) {
+      throw new ApiError(400, '请核对中心坐标、半径（1 至 50000 米）和漫游类型。');
+    }
+    const terms = [...new Set(q.split(/[|,，、]/).map(s => s.trim()).filter(Boolean))];
+    if (q.length > 80 || terms.length > 8 || (q && !terms.length) || /[\u0000-\u001f]/.test(q)) {
+      throw new ApiError(400, '周边搜索限 8 项关键词，共 80 字以内。');
+    }
+    const keywords = terms.join('|') || (type === 'red'
+      ? '纪念馆|故居|旧址|会址|烈士|革命|纪念碑'
+      : '公园|景点|博物馆|美术馆|展览馆|历史建筑|步道');
+    return ['place/around', { location, radius, keywords, sortrule:'distance', offset:'25', page:'1', extensions:'base' }];
+  }
   if (action === 'base') {
     const location = point(params.get('center'))?.join(',');
     const zoom = params.get('zoom'), w = params.get('w'), h = params.get('h');
@@ -71,7 +88,45 @@ async function baseImage(response) {
   throw new ApiError(502, '未收到可用的高德底图。');
 }
 
-function extract(action, data) {
+function addressOf(poi) {
+  return [poi.cityname, poi.adname, poi.address]
+    .filter(s => typeof s === 'string' && s.trim()).join(' ') || '请核实入口';
+}
+
+function nearby(pois, args, red) {
+  const [x,y] = point(args.location);
+  const rad = Math.PI / 180;
+  const candidates = [];
+  for (const poi of pois) {
+    const xy = point(poi?.location);
+    const name = typeof poi?.name === 'string' && poi.name.trim();
+    if (!xy || !name || /停车场|售票处|公共厕所|卫生间|公交站|检票口|游客服务中心/.test(name)) continue;
+    if (red) {
+      if (!/纪念馆|纪念碑|纪念园|纪念地|故居|旧居|旧址|遗址|会址|烈士|革命|中共|抗战|红军|红色教育|爱国主义|党史|抗日|解放战争|陈列馆/.test(name)) continue;
+      if (/^(05|06|10|15)/.test(poi.typecode) || /酒店|宾馆|商店|超市|便利店|咖啡|餐厅|饭店|民宿|分店|纪念品|专卖店|药房/.test(name)) continue;
+    }
+    // Keep AMap's returned locations but apply the requested radius uniformly,
+    // even when the upstream distance field is absent or rounded.
+    const a = Math.sin((xy[1]-y)*rad/2)**2 + Math.cos(y*rad)*Math.cos(xy[1]*rad)*Math.sin((xy[0]-x)*rad/2)**2;
+    const metres = 12742000 * Math.asin(Math.sqrt(a));
+    if (metres > Number(args.radius)) continue;
+    const address = addressOf(poi);
+    const note = '高德在线 · 直线约 ' + Math.round(metres) + ' 米 · ' + address.slice(0,126);
+    candidates.push({id:poi.id, metres, place:[name.slice(0,45), ...xy, 20, note]});
+  }
+  const ids = new Set(), positions = new Set(), result = [];
+  for (const {id,place} of candidates.sort((a,b) => a.metres-b.metres)) {
+    const key = place.slice(1,3).join(',');
+    if ((id && ids.has(id)) || positions.has(key)) continue;
+    if (id) ids.add(id);
+    positions.add(key);
+    result.push(place);
+    if (result.length === 20) break;
+  }
+  return result;
+}
+
+function extract(action, data, args, red) {
   if (data?.status !== '1') {
     const code = String(data?.infocode);
     if (['10003', '10004', '10010', '10014', '10019', '10020', '10021'].includes(code)) {
@@ -97,10 +152,11 @@ function extract(action, data) {
   }
 
   if (!Array.isArray(data.pois)) throw new ApiError(502, '地点列表不可用，请稍后重试。');
+  if (action === 'nearby') return nearby(data.pois, args, red);
   return data.pois.slice(0, 8).flatMap(p => {
     const coordinates = point(p?.location);
     if (!coordinates || typeof p.name !== 'string' || !p.name.trim()) return [];
-    const note = typeof p.address === 'string' && p.address.trim() || '请核实入口';
+    const note = addressOf(p);
     return [[p.name.trim().slice(0, 45), ...coordinates, 20, '高德在线 · ' + note.slice(0, 140)]];
   });
 }
@@ -142,7 +198,7 @@ export function createAmap({ key, dailyLimit, qps }, request = fetch) {
       const response = await request(url, { redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new ApiError(502, '高德服务暂时不可用。');
       if (action === 'base') return await baseImage(response);
-      return extract(action, await response.json());
+      return extract(action, await response.json(), args, params.get('type') === 'red');
     } catch (error) {
       if (error instanceof ApiError) throw error;
       if (error.name === 'TimeoutError') throw new ApiError(504, '高德响应超时。');

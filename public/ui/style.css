@@ -907,3 +907,42 @@ header { border-top: 3px solid var(--accent); gap: 12px; }
   #right > .line:first-child { flex-wrap:wrap; gap:5px; }
   #right > .line:first-child button { padding:5px; font-size:12px; }
 }
+
+.quickRoutes, #builder .line, #discoverResult .line { display:flex; flex-wrap:wrap; gap:6px; }
+.quickRoutes:not(:empty) {margin-top:9px}
+.quickRoutes button { border-radius:18px; padding:4px 9px; font-size:12px; color:var(--deep); background:var(--paper); border-color:var(--pale); }
+.quickRoutes button:hover {border-color:var(--accent);}
+.quickRoutes button.on { background:var(--accent); color:white; }
+#builder { margin:10px 0; padding:9px 11px; background:var(--paper); border-radius:11px; border:1px solid var(--pale); }
+#builder summary { color:var(--deep); font-size:14px; font-weight:700; }
+.builderFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:9px 0; }
+.builderFields .wide { grid-column:1/-1; }
+.builderFields label,#alternativeLabel { font-size:12px;color:#495b55; min-width:0; }
+.builderFields input,.builderFields select,#alternatives { display:block; width:100%; padding:6px 5px; font-size:13px; color:#1d3934; height:35px; margin-top:3px; }
+#generate {flex:1}
+#buildHint {display:block;font-size:11px; margin-top:6px;}
+#feedback { overflow-wrap:anywhere; font-size:13px; color:var(--deep); margin-top:8px; }
+#feedback.error {color:#942c23}
+#discoverResult {margin:8px 0;}
+#discoverResult button {flex:1; color:var(--accent);}
+#alternatives {margin-bottom:8px;}
+#collection {flex-wrap:wrap;gap:5px;}
+#seasonHint {font-size:12px;}
+#choices {max-height:296px;}
+#choices .choice em { flex-shrink:0; }
+#choices .choice span {overflow-wrap:anywhere;}
+#ask>.line {gap:5px;flex-wrap:wrap;}
+#ask small {font-size:12px;}
+#ask .ink {padding:6px 10px;}
+#middle h1 {overflow-wrap:anywhere}
+#builder [hidden],#discoverResult[hidden],#alternativeLabel[hidden]{display:none;}
+#builder, #stats, #middle {scroll-margin-top:15px;}
+@media(max-width:700px) {
+  #choices {max-height:242px;}
+  #choices .choice {font-size:12px;}
+  #choices .choice em {width:23px; height:23px; line-height:23px; font-size:13px}
+  #builder .builderFields input, #builder .builderFields select {font-size:14px;}
+  #discoverResult button {padding:9px;}
+}
+
+#choices button[hidden] {display:none;}

@@ -1,3 +1,4 @@
+import { attachExplorer } from './explorer.js';
 import { calendarSeason, themeColors, initialWalk } from './seasons.js';
 import { makeDraft, attachDrafts } from './drafts.js';
 import {
@@ -6,9 +7,6 @@ import {
   pair,
   metres,
   valid,
-  matchWalk,
-  requestParams,
-  classifyPace,
 } from '../core/engine.js';
 import { walks } from '../data/walks.js';
 import { openPlaces, createBookmarks } from './places.js';
@@ -72,7 +70,7 @@ function switchCollection(kind) {
   if (routeType(walk) === kind) return;
   const previous = changes.get(kind);
   const w = previous?.walk || initialWalk(walks, walk.city, kind) || initialWalk(walks, '上海', kind);
-  if (w) loadWalk(w, {previous});
+  if (w) { $('words').value=''; loadWalk(w, {previous}); }
 }
 function loadWalk(w, options = {}) {
   if (walk && routeType(w) !== routeType(walk)) remember();
@@ -120,7 +118,6 @@ function loadWalk(w, options = {}) {
   for (const [key,value] of Object.entries(themeColors(w,now))) {
     document.body.style.setProperty('--' + key, value);
   }
-  $('collectionTitle').textContent = red ? '红色研学路线' : '街区漫步路线';
   $('seasonHint').textContent = red ? '上海红途' : seasonNames[season] + (season === now ? ' · 当季' : ' · 预览');
   if (options.previous) {
     ({ pts, routes, leg } = options.previous);
@@ -146,46 +143,12 @@ function loadWalk(w, options = {}) {
           '</span>›</button>',
     )
     .join('');
+  refreshExplorer(w);
   $('choices').scrollTop = 0;
   const chosen = $('choices').querySelector?.('.active');
   if (chosen) $('choices').scrollTop = Math.max(0, chosen.offsetTop + chosen.offsetHeight - $('choices').clientHeight);
-  $('feedback').textContent = options.response || '任选一个主题，或输入兴趣、步速和时长。';
+  $('feedback').textContent = options.response || '直接输入需求，或用下方筛选生成路线。';
   render();
-}
-function ask(e) {
-  e.preventDefault();
-  let q = $('words').value.trim();
-  if (!q) return $('words').focus();
-  let city = cities().find((c) => q.includes(c)),
-    m = matchWalk(q, walks);
-  let o = requestParams(q),
-    speed = classifyPace(q);
-  if (!m.hits.length && !city && !o.budget && !o.start && speed === '4.5')
-    return ($('feedback').textContent = '没有匹配主题，请试试「苏州河夜景」或「杭州西湖」。');
-  if (o.budget && (o.budget < 15 || o.budget > 720))
-    return ($('feedback').textContent = '可用时间请设在 15 至 720 分钟。');
-  if (!m.hits.length && !city) {
-    if (o.start) $('start').value = o.start;
-    if (o.budget) $('budget').value = o.budget;
-    if (speed !== '4.5' || /常规|正常/.test(q)) $('speed').value = speed;
-    render();
-    $('feedback').textContent = '已调整当前行程，请核对时间和步速。';
-    return;
-  }
-  let w = m.w,
-    reason = m.hits.slice(0, 3).join('、') || w.city;
-  loadWalk(w, {
-    ...o,
-    speed,
-    response:
-      '匹配「' +
-      reason +
-      '」 · ' +
-      { 3: '慢走', 4.5: '常规', 5.5: '快走' }[speed] +
-      ' · ' +
-      (o.budget || w.budget) +
-      ' 分钟。可在行程中调整。',
-  });
 }
 function row(i, time, why = '') {
   let p = pts[i],
@@ -575,7 +538,7 @@ $('atlasShare').onclick=()=>$('poster').click();
 $('about').onclick = () => {
   info(
     '数据说明与扩展',
-    '主题推荐使用本地字词检索。步速采用小样本朴素贝叶斯分类，时长按规则提取。请核对识别结果。\n\n第一处可用站为起点。同一坐标只排一站。先满足必去，再尽量多走几站，站数相同时优先缩短步行时间。暂停会自动重排。方向相反的路段需独立校准。\n\n' +
+    '主题推荐使用本地字词检索。联网探索会把提取的地名和周边兴趣词提交给高德。步速采用小样本朴素贝叶斯分类，时长按规则提取。请核对识别结果。\n\n第一处可用站为起点。同一坐标只排一站。先满足必去，再尽量多走几站，站数相同时优先缩短步行时间。暂停会自动重排。方向相反的路段需独立校准。\n\n' +
       (sites.length
         ? '本机已载入 ' +
           sites.length +
@@ -587,7 +550,7 @@ $('about').onclick = () => {
   );
   if (
     typeof walk.source === 'string' &&
-    /^https:\/\/(www\.shanghai\.gov\.cn|www\.shhk\.gov\.cn|english\.shanghai\.gov\.cn|wgly\.hangzhou\.gov\.cn)\//.test(
+    /^https:\/\/(www\.shanghai\.gov\.cn|www\.shhk\.gov\.cn|www\.shyp\.gov\.cn|english\.shanghai\.gov\.cn|wgly\.hangzhou\.gov\.cn)\//.test(
       walk.source,
     )
   )
@@ -602,9 +565,11 @@ $('about').onclick = () => {
     );
   $('dc').append(b);
 };
-$('ask').onsubmit = ask;
+const refreshExplorer=attachExplorer({$,walks,loadWalk,api,apiFailure,render,esc,
+  read:()=>({walk,pts,ids:result?.ids||[],historical,sites,seq,web})});
 $('city').onchange = () => {
   const city = $('city').value;
+  $('words').value='';
   loadWalk(initialWalk(walks, city, routeType(walk)) || initialWalk(walks,city,'walk') || walks.find(w => w.city === city));
 };
 $('demoTeam').onclick = () => {
@@ -651,7 +616,7 @@ document.addEventListener('click', (e) => {
     switchCollection(b.dataset.kind);
     return;
   }
-  if (w != null) return walk === walks[w] ? undefined : loadWalk(walks[w]);
+  if (w != null) { $('words').value=''; return walk === walks[w] ? undefined : loadWalk(walks[w]); }
   if (add != null) return addPoint(matches[add]);
   if (k != null) {
     keyword = '';
@@ -797,7 +762,8 @@ attachDrafts({
   )),
   restore: d => {
     let theme = walks.find(w => w.name === d.theme.name && w.city === d.theme.city);
-    if (!theme) walks.push(theme = d.theme);
+    if (d.theme.generated) theme=d.theme;
+    else if (!theme) walks.push(theme = d.theme);
     loadWalk(theme, {...d, response: '已恢复行程，联网和手动校准需重新核实。'});
     pts = d.points.map((p, i) => Object.assign([...p], {
       must: d.required.includes(i), closed: d.paused.includes(i)

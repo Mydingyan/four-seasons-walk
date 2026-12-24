@@ -37,11 +37,35 @@
           placeholder="试试「上海秋天想看梧桐，带爸妈慢走 2 小时」"
         ></textarea>
         <div class="line spread">
-          <small>本地 AI · 主题与步速</small><button class="ink">智能选线 →</button>
+          <small>输入地名或行程需求</small><button class="ink" id="submitWords">智能选线 →</button>
         </div>
       </form>
+      <div class="quickRoutes" id="quickRoutes" aria-label="一键体验"></div>
       <p id="feedback" role="status"></p>
+      <details id="builder">
+        <summary id="builderTitle">按条件组线</summary>
+        <form id="buildTrip">
+          <div class="builderFields">
+            <label id="districtLabel">区域<select id="district"></select></label>
+            <label id="seasonLabel">季节<select id="visitSeason"><option value="">四季皆宜</option><option>春</option><option>夏</option><option>秋</option><option>冬</option></select></label>
+            <label>活动主题<select id="interest"></select></label>
+            <label>同行人<select id="audience"><option value="">不限人群</option><option>学生</option><option>亲子</option><option>长者</option><option>成人</option></select></label>
+            <label>时长（分钟）<input id="duration" type="number" min="15" max="720" value="120" required /></label>
+            <label class="wide">指定起点<input id="anchor" placeholder="可选，如四川北路地铁站" maxlength="45" /></label>
+            <label class="wide">必去地点<input id="requiredStop" placeholder="可选，输入一个完整地名" maxlength="45" /></label>
+            <label>搜索半径（米）<input id="radius" type="number" min="100" max="10000" value="1800" required /></label>
+            <label>出发时间<input id="depart" type="time" value="09:00" required /></label>
+          </div>
+          <div class="line spread"><button class="primary" id="generate">生成路线</button><button type="button" id="clearCriteria">清除条件</button></div>
+          <small id="buildHint"></small>
+        </form>
+      </details>
+      <div id="discoverResult" hidden>
+        <label id="alternativeLabel" hidden>起点匹配结果<select id="alternatives"></select></label>
+        <div class="line spread"><button id="different">换一组</button><button id="openResult">看全程地图 ↗</button></div>
+      </div>
       <div id="collection" class="line spread"><h2 id="collectionTitle"></h2><small id="seasonHint"></small></div>
+      <div id="choiceTabs" class="quickRoutes" aria-label="精选路线分类"></div>
       <div id="choices"></div>
       <div class="line spread gap">
         <h2>自由加站</h2>
