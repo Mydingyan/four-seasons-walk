@@ -999,3 +999,409 @@ header { border-top: 3px solid var(--accent); gap: 12px; }
 .pinLeader { stroke:var(--deep); stroke-width:2; stroke-dasharray:2 2; }
 #plot .landmarkPin {fill:var(--sun);stroke:var(--deep);}
 #plot .chosen {stroke:#fff;stroke-width:2.5;}
+
+
+/* Discovery and itinerary are separate views of the same in-memory trip. */
+body {background:#f8f9f7; color:#1e302d}
+header {background:white; padding:14px max(3vw, (100vw - 1380px)/2); border-top:0; gap:16px}
+header .tools {justify-content:flex-end}
+header .tools>button {border-color:transparent;background:transparent;font-size:14px}
+#toolsMenu {position:relative}
+#toolsMenu summary {color:#485752; font-size:14px}
+.toolMenu {position:absolute;top:100%;right:0;display:grid;gap:6px;padding:10px;background:#fff;z-index:5;min-width:150px;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #102e421c}
+.toolMenu button {text-align:left;border:0;padding:9px 13px}
+#homePanel[hidden],.home #middle,.home #right,.home #tripNav,#save[hidden],
+#choices .beyond,#lookupPanel[hidden],#demoTeam[hidden],#resume[hidden],#moreChoices[hidden],#feedback:empty {display:none}
+main {max-width:1370px;grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);align-items:start;gap:14px 22px;margin:15px auto 54px}
+.home main {display:block;max-width:1160px;margin:clamp(20px,5.5vh,72px) auto 46px}
+#homePanel {border:0;padding:0;background:transparent}
+.welcome {position:relative;isolation:isolate;text-align:center;border-radius:28px;overflow:hidden;background:linear-gradient(175deg,var(--paper),var(--pale));padding:clamp(38px,6vh,74px) 20px 47px}
+.skyline {position:absolute;bottom:0;left:0;width:100%;height:auto;color:var(--accent);z-index:-1;pointer-events:none}
+#question {font-size:clamp(32px,3vw,46px);margin:0 0 25px;letter-spacing:2px}
+#question:focus,#title:focus {outline:0}
+#ask {display:flex;align-items:center;gap:9px;width:min(100%,700px);margin:auto;padding:8px 9px 8px 13px;background:white;border:1px solid #172f4814;box-shadow:0 12px 34px #1a3b6012;border-radius:17px}
+#ask:focus-within {border-color:var(--accent)}
+#ask #city {height:42px;flex:none;max-width:23%;background:transparent;border:0;font-weight:700;color:var(--deep);font-size:16px}
+#words {border-left:1px solid var(--line);border-radius:0;flex:1;resize:none;min-height:0;height:30px;line-height:30px;outline:0;padding:0 12px;font-size:16px;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#submitWords {border-radius:12px;font-weight:700;padding:13px 24px;font-size:16px}
+.homeShortcuts {display:flex;gap:24px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.homeShortcuts button {background:transparent;border:0;color:var(--deep);font-size:14px;padding:7px 3px;font-weight:600}
+.homeShortcuts button:hover {text-decoration:underline;text-underline-offset:5px}
+#startMap:before {content:'◎';margin-right:6px;font-size:17px;line-height:1}
+#showFilters:after {content:'⌄';margin-left:6px}
+#showFilters[aria-expanded=true]:after {content:'⌃'}
+#builder {max-width:690px;background:#fffffff5;border:0;margin:14px auto 0;text-align:left;padding:14px 22px 20px}
+#builderTitle {display:none}
+#builder .builderFields {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#builder .wide {grid-column:span 2}
+#feedback {max-width:700px;margin:10px auto 0;padding:9px;background:white;border-radius:9px}
+.recommend {padding:clamp(22px,4.2vh,48px) 3px 0;display:grid;align-items:center;grid-template-columns:auto 1fr;gap:18px}
+#collection {margin:0;gap:15px;justify-content:flex-start}
+#collection h2 {font-size:21px}
+#choiceTabs {margin:0;justify-content:flex-end}
+#choiceTabs button {font-size:14px;min-height:36px;padding:4px 16px}
+#choices {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;overflow:visible;max-height:none;padding:0;margin:0}
+#choices .choice {color:#22352f;background:white;border:1px solid #e3e8e4;border-radius:16px;min-height:114px;gap:14px;padding:20px 17px;font-size:16px;line-height:1.55;transition:box-shadow .2s,border-color .2s}
+#choices .choice:hover {border-color:var(--hue);box-shadow:0 6px 16px #142d480d}
+#choices .choice small {display:block;font-weight:400;margin-top:7px;font-size:13px}
+#choices .choice em {width:46px;height:46px;font-size:22px;line-height:46px}
+.choice i {font-size:21px;font-style:normal;color:var(--hue)}
+#moreChoices {grid-column:1/-1;justify-self:center;font-size:14px;color:var(--deep);border:0;background:transparent;padding:10px 16px}
+#moreChoices:hover {background:var(--pale)}
+#resume {color:var(--accent);font-weight:700}
+#tripNav {display:flex;grid-column:1/-1;align-items:center;gap:18px;color:var(--deep);font-size:14px}
+#homeButton {background:transparent;border:none;color:var(--deep);font-size:15px;font-weight:700;padding-left:0}
+#middle,#right {grid-column:auto;grid-row:auto;background:#fff;border-color:#e3e8e4}
+#middle {position:static}
+#right {padding:21px 23px}
+#lookupPanel {background:var(--paper);border-radius:10px;padding:14px;margin:10px 0}
+.stopEdit summary {color:var(--accent);width:fit-content;font-size:13px;padding:4px 0}
+.stopEdit[open] {background:var(--paper);padding:5px 10px 10px;border-radius:9px}
+.stopEdit .actions button {padding:6px 10px;font-size:13px}
+#timeline .stop {padding:7px 0}
+#timeline .jump {white-space:normal;border-left:2px dotted var(--line);border-radius:0;margin-left:22px;background:transparent;padding:3px 12px 3px 31px}
+#timeline .jump:hover {background:var(--paper)}
+#timeline .stop small {max-height:none}
+#middle .hero {min-height:120px}
+#planMessage {min-width:0;overflow-wrap:anywhere}
+@media(max-width:1050px) {
+  .home main {padding:0 18px}
+  #choices .choice {padding:16px 12px;gap:10px;font-size:14px}
+  #choices .choice em {width:35px;height:35px;line-height:35px;font-size:17px}
+  #choices .choice small {font-size:12px}
+  header .tools {width:auto;gap:7px}
+  #middle h1 {max-width:100%}
+}
+@media(max-width:880px) {
+  main {display:flex;flex-direction:column;padding:0 14px}
+  #middle,#right {width:100%}
+  #choices {grid-template-columns:1fr;gap:10px}
+  #choices .choice {min-height:0;font-size:16px;padding:14px 18px}
+  #choices .choice small {margin-top:2px}
+  #choices .choice em {width:42px;height:42px;line-height:42px;font-size:20px}
+  header {gap:8px}
+  header .segmented {order:3;width:100%}
+  #seasonHint {display:none}
+  #builder .builderFields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .skyline {opacity:.45}
+  .homeShortcuts {gap:14px}
+}
+@media(max-width:600px) {
+  .home main {padding:0 13px;margin-top:14px}
+  header {padding:11px 14px}
+  .brand {font-size:21px;letter-spacing:0}
+  header .line:first-child svg {width:28px;height:28px}
+  header .line.tools {width:auto;gap:8px}
+  header .line.tools>button,#toolsMenu summary {font-size:12px;padding:5px 0}
+  .welcome {padding:26px 14px 24px;border-radius:18px}
+  #question {font-size:25px;letter-spacing:0;margin-bottom:18px}
+  #ask {display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 4px;padding:8px}
+  #ask #city {max-width:96px;font-size:14px;padding:4px}
+  #words {width:100%;padding:0 7px;font-size:16px}
+  #submitWords {grid-column:1/-1;padding:10px}
+  .homeShortcuts {margin-top:9px;gap:3px 13px}
+  .homeShortcuts button {font-size:13px}
+  #builder {padding:10px}
+  .recommend {display:flex;flex-direction:column;align-items:stretch;gap:9px;padding:22px 0}
+  #collection h2 {font-size:18px}
+  #choiceTabs {justify-content:flex-start}
+  #choiceTabs button {font-size:13px;padding:5px 12px}
+  #moreChoices {align-self:center}
+  #right {padding:16px}
+  #tripNav {gap:6px;font-size:12px}
+  .mapActions button {padding:9px 5px;font-size:12px}
+  .skyline {opacity:.2}
+}
+
+#summaryJump {display:none}
+#emptyRoute {background:var(--paper);color:var(--deep);padding:42px 18px;white-space:normal}
+#reset[hidden] {display:none}
+#right {scroll-margin-top:10px}
+body.home header .line.tools,body header .line.tools {width:auto;flex-wrap:nowrap}
+@media(max-width:880px) {
+  #summaryJump {display:block;color:var(--accent);border-color:var(--pale);margin-left:auto;font-weight:700}
+  #tripNav {display:flex;flex-wrap:wrap;width:100%;gap:4px 12px}
+  #planMessage:not(:empty) {order:3;flex-basis:100%}
+  #planMessage:empty {display:none}
+  #middle .hero {min-height:0}
+}
+@media(max-width:360px) {
+  header .line:first-child svg {display:none}
+  #ask #city {max-width:68px}
+  .homeShortcuts {gap:4px}
+  .homeShortcuts button {font-size:12px}
+  #question {font-size:22px}
+}
+
+.dragFrame {overflow:hidden;min-height:0;border-radius:10px;background:var(--paper)}
+.dragFrame #plot {display:block}
+
+/* Citywide explorer: keep the map and the scrollable directory in one screen. */
+.atlasQuery {display:flex;gap:7px}
+#atlasSearch {flex:1;min-width:0}
+#atlasFilters {display:flex;max-width:44%;min-width:0}
+#atlasFilters:has(#atlasType[hidden]) {display:none}
+#atlasFilters select {flex:1;min-width:0;padding:7px}
+#atlasFilters[hidden], #atlasType[hidden], #atlas [hidden] {display:none}
+.atlasInfo small {display:block}
+#distanceLabel {color:var(--deep);font-weight:600;overflow-wrap:anywhere}
+#atlasList .placeName {display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.placeDistance {color:var(--accent);font-size:13px;font-weight:600;white-space:nowrap}
+#atlas .atlas-side {grid-template-rows:auto auto minmax(0,1fr);min-height:0;min-width:0}
+#atlasList {overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+#atlasTabs, #atlas:not(.threePane) :is(.atlasLogo,.atlasCaption,.refRow,#refTools,#routeRail) {display:none}
+.zoomTools,.mapBudget {display:flex;gap:7px;align-items:center;white-space:nowrap}
+.mapBudget {font-size:13px;color:var(--deep)}
+.mapBudget select {padding:7px;font-weight:600}
+#atlas .zoomTools button {min-width:36px}
+body:has(#atlas[open]:not(.homeBoard)) {overflow:hidden}
+#atlas.threePane {
+  --edge:#eadfda;--muted:#766761;
+  padding:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+  border-radius:0;background:#f7f5f2;color:#332827
+}
+#atlas.threePane[open] {display:flex;flex-direction:column}
+#atlas.threePane .atlasHeader {position:static;flex:none;gap:14px;padding:13px 22px;background:white;border-bottom:1px solid var(--edge)}
+#atlas.threePane #atlasTitle {font-size:22px;letter-spacing:1px;color:var(--deep);flex:0 1 auto}
+#cityTotal {margin-right:auto;color:var(--muted);font-size:13px}
+#atlas.threePane .atlas-tools {flex:none;margin:0;padding:10px 22px;gap:8px;background:#fff}
+#atlas.threePane .atlas-tools button {font-size:14px;min-height:36px}
+#atlas.threePane #budgetSlot {display:none}
+#atlas.threePane .atlasSummary {margin:0 22px;min-height:34px}
+#atlas.threePane .atlas-grid {
+  flex:1;min-height:340px;grid-template-areas:'list map plan';
+  grid-template-columns:clamp(302px,23vw,378px) minmax(0,1fr) clamp(258px,20vw,338px);
+  grid-template-rows:minmax(0,1fr);gap:14px;padding:0 18px
+}
+#atlas.threePane .mapPane {grid-area:map;min-height:0;gap:5px}
+#atlas.threePane .atlas-side,#routeRail {
+  display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow:auto;
+  background:white;border:1px solid var(--edge);border-radius:16px;padding:16px;
+  box-shadow:0 3px 14px #44271606
+}
+#atlas.threePane .atlas-side {grid-area:list}
+.atlasCaption,.routeTop,.refRow,#railControls label {display:flex;justify-content:space-between;align-items:center;gap:6px}
+.atlasCaption,.routeTop {font-size:18px;letter-spacing:.5px;color:var(--deep);min-height:30px}
+#resetRef,.railFirst {font-size:12px;color:var(--accent);border:none;padding:2px 0}
+#atlas.tripMode .refRow {display:none}
+.refRow {font-size:13px;color:var(--muted);white-space:nowrap}
+#distanceFrom {display:flex;align-items:center;gap:5px;font-weight:bold;color:#285582;overflow:hidden;text-overflow:ellipsis;white-space:normal;text-align:left;border:0;padding:4px 6px;background:#eff5fb;overflow-wrap:anywhere}
+#distanceFrom:before {content:'';flex:none;width:7px;height:7px;border-radius:50%;background:#2374bd;box-shadow:0 0 0 3px #d0e4f8;margin:0 4px}
+#distanceFrom:after {content:'⌄';margin-left:auto}
+#refTools {display:flex;gap:6px;flex-wrap:wrap;background:#f6f9fc;border-radius:10px;padding:8px}
+#refTools button {padding:5px 7px}
+#refTools small {font-size:12px}
+#atlas.threePane .atlasInfo {display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px}
+#atlas.threePane .atlasInfo small {font-size:12px}
+#atlas.threePane #atlasList,#railStops {flex:1;min-height:105px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#atlas.threePane #atlasList .placeCard {padding:13px 5px;margin:0;border:none;border-top:1px solid var(--edge);border-radius:0}
+#atlas.threePane #atlasList .placeCard:hover {background:#fffaf7}
+#atlas.threePane #atlasList .focused {background:#fff3ed;box-shadow:inset 3px 0 var(--accent);padding-left:10px}
+#atlas.threePane #atlasList small {line-height:1.5;margin-top:5px;color:var(--muted)}
+#atlas.threePane #atlasList .line {margin-top:9px;gap:4px;flex-wrap:wrap}
+#atlas.threePane #atlasList .line button {padding:5px 4px;margin:0}
+#atlas.threePane #atlasList .refAction {background:none;color:#285582;border-color:transparent;font-size:12px}
+#routeRail {grid-area:plan}
+#railCount {font-size:13px;color:var(--muted)}
+#railControls select {min-width:105px}
+#railStats {display:grid;padding:12px;background:#f9efea;border-radius:10px;color:var(--deep)}
+#railStats b {font-size:18px}
+.railEmpty {text-align:center;max-width:232px;margin:clamp(10px,9vh,130px) auto 0;color:var(--muted);line-height:1.8}
+.railEmpty b {color:var(--deep);font-size:16px}
+.railSample {font-size:24px;color:var(--accent);margin-bottom:12px}
+.railStation {display:grid;grid-template-columns:27px minmax(0,1fr) 28px;gap:9px;align-items:start;padding:12px 0}
+.railNo {background:var(--deep);color:white;border-radius:50%;text-align:center;line-height:27px;font-weight:bold}
+.railName,.railRemove {border:none;padding:0;line-height:1.6}
+.railName {display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:15px;color:var(--deep);font-weight:bold}
+.railRemove {font-size:18px;color:var(--muted);border-radius:50%}
+.railStation small {display:block;margin:4px 0}
+.railWalk {font-size:12px;color:var(--muted);padding:3px 0 3px 21px;margin-left:13px;border-left:2px dotted #cdaea8}
+.railSkip {font-size:14px;color:var(--muted);border-top:1px solid var(--edge);padding-top:12px;margin:6px 0}
+.railEnd {display:grid;grid-template-columns:1fr auto;gap:7px;border-top:1px solid var(--edge);padding-top:12px}
+.railEnd button {padding:10px 7px;font-size:14px}
+#atlas.threePane .atlasFoot {margin:0 20px 8px}
+#atlas.threePane .atlasFoot button {display:none}
+#atlas.threePane #atlasTip {margin:6px 20px 0;overflow-wrap:anywhere}
+#atlas.threePane .landmarkPin circle {fill:#c92638;fill-opacity:.85;stroke-width:.7}
+#atlas.threePane .savedPin circle {fill:#aa5400;stroke-width:1.5}
+#atlas.threePane .chosen circle {fill:#6d0b27;stroke-width:2.5}
+#plot .originPin {pointer-events:none;fill:#1271d1;fill-opacity:.13;stroke:#1268b9;stroke-width:2.5}
+#plot .originPin circle:nth-child(2) {fill-opacity:1;stroke:#125baa}
+#atlas.threePane #roadState {font-weight:600}
+#atlas.threePane #plot {background-color:#f3f0eb;user-select:none;overflow:hidden}
+#atlas.threePane .dragFrame,#atlas.threePane #plot {border-radius:15px}
+#atlas.settingRef #plot,#atlas.settingRef #plot .pinTarget {cursor:crosshair}
+#pinPrompt {position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;background:#174e82;color:white;white-space:nowrap;padding:6px 9px 6px 14px;border-radius:10px}
+#pinPrompt button {padding:3px 8px;margin-left:8px;color:#174e82}
+#atlas.threePane #mapPick {flex-wrap:wrap;padding:10px}
+#atlas.threePane #mapPick b {min-width:120px}
+@media (min-width:961px) and (max-height:850px) {
+  #atlas.threePane .atlasHeader {padding:8px 18px}
+  #atlas.threePane .atlas-tools {padding:6px 18px}
+  #atlas.threePane .atlasSummary {min-height:28px}
+  #atlas.threePane .atlas-side {gap:6px;padding:10px 12px}
+  #atlas.threePane #atlasList .placeCard {padding-block:9px}
+  #atlas.threePane #atlasList .line {margin-top:6px}
+}
+@media (max-width:1200px) {
+  #atlas.threePane .atlas-grid {gap:8px;padding:0 10px}
+  #atlas.threePane .atlas-side,#routeRail {padding:12px}
+  #atlas.threePane #mapPick b {flex-basis:100%}
+}
+@media (max-width:960px) {
+  #atlas.threePane .atlasHeader {flex-wrap:wrap;gap:5px 7px;padding:9px 10px}
+  #atlas.threePane .atlasLogo {width:28px;height:28px}
+  #atlas.threePane #cityTotal {order:4;width:100%;font-size:12px}
+  #atlas.threePane #atlasTitle {flex:1;font-size:16px;letter-spacing:0}
+  #atlas.threePane .atlasHeader button {padding:6px}
+  #atlas.threePane #atlasTabs {display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px 9px;background:#fff}
+  #atlasTabs button {padding:8px 4px;border:0;font-size:14px}
+  #atlasTabs button[aria-pressed=true] {color:white;background:var(--deep);font-weight:bold}
+  #atlas.threePane .atlas-tools {gap:4px;flex-wrap:wrap;padding:6px 10px}
+  #atlas.threePane .atlas-tools button {font-size:12px;min-height:33px;padding:4px 7px}
+  #atlas.threePane .zoomTools {margin-left:auto}
+  #atlas.threePane .atlasSummary {margin:0 10px;min-height:30px}
+  #atlas.threePane .atlas-grid {grid-template-columns:minmax(0,1fr);grid-template-areas:'pane';grid-template-rows:minmax(0,1fr);min-height:270px}
+  #atlas.threePane .atlas-grid>* {grid-area:pane}
+  #atlas.threePane:not(.viewMap) .mapPane,#atlas.threePane:not(.viewList) .atlas-side,#atlas.threePane:not(.viewPlan) #routeRail,
+  #atlas.threePane:not(.viewMap) .zoomTools,#atlas.threePane .atlasFoot {display:none}
+  #atlas.threePane .atlas-side {gap:6px}
+  #atlas.threePane #atlasTip {font-size:12px;margin:6px 10px}
+  #atlas.threePane .atlasInfo small {font-size:12px}
+  #atlas.threePane #atlasSearch {padding:6px 8px}
+  #atlas.threePane #atlasFilters select {padding:5px 7px;font-size:12px}
+}
+
+/* One interactive map is shared by the home workspace and full screen. */
+#atlas:not(.homeBoard) :is(.homeSwitch,#homeCenter,#homeShare,#homePanel,#viewHome),
+#atlas:not(.shanghai) .refRow {display:none}
+body.home {display:flex;flex-direction:column;height:100dvh;background:#f6f7f8}
+body.home header {flex:none;padding:12px 22px}
+body.home main {display:flex;flex:1;min-height:0;max-width:none;width:100%;padding:0;margin:0}
+#atlas.homeBoard {position:static;flex:1;min-width:0;width:100%;height:100%;margin:0;box-shadow:none}
+#atlas.homeBoard:not(.redAtlas) {--edge:#dfe5e8;--muted:#586976;background:#f4f6f8;color:#243744}
+#atlas.homeBoard:not(.redAtlas) #railStats {background:var(--paper)}
+#atlas.homeBoard:not(.redAtlas) .landmarkPin circle {fill:var(--accent);fill-opacity:1;stroke:white;stroke-width:1.6}
+#atlas.homeBoard:not(.redAtlas) .chosen circle {fill:var(--deep)}
+#atlas.homeBoard:not(.redAtlas) #atlasList .focused {background:var(--paper)}
+#atlas.homeBoard .atlasHeader {display:none}
+#atlas.homeBoard .atlas-tools {border-bottom:1px solid var(--edge);gap:6px}
+#atlas.homeBoard .homeSwitch {display:flex;gap:4px;margin-right:10px;padding-right:15px;border-right:1px solid var(--edge)}
+#atlas.homeBoard .atlas-tools button {font-size:13px}
+#atlas.homeBoard #homeShare {color:var(--deep);font-weight:bold}
+#atlas.homeBoard #homeShare:disabled,#atlas.homeBoard :is(#fitChosen,#alongRoute,#mapNew):disabled {display:none}
+#atlas.homeBoard .atlas-grid {grid-template-columns:clamp(318px,24vw,392px) minmax(0,1fr) clamp(256px,20vw,342px)}
+#atlas.homeBoard:not(.viewList) .atlas-side,#atlas.homeBoard.viewList #homePanel {display:none}
+#homePanel {
+  grid-area:list;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;
+  border:1px solid var(--edge);background:white;border-radius:16px
+}
+#homePanel .welcome {text-align:left;border-radius:0;padding:20px 18px 13px;overflow:visible}
+#homePanel .skyline {top:0;bottom:auto;height:104px;opacity:.35;mask-image:linear-gradient(black 65%,transparent)}
+.homeLocation {display:flex;gap:12px;align-items:center;margin-bottom:8px;color:var(--deep);font-weight:700}
+#homeCity {font-size:16px}
+#homeTheme {color:var(--accent);letter-spacing:1px;border-left:1px solid var(--accent);padding-left:12px;line-height:1.1}
+#homePanel #question {font-size:clamp(21px,1.6vw,26px);letter-spacing:1px;line-height:1.45;margin-bottom:16px;color:var(--deep)}
+#homePanel #ask {display:grid;grid-template-columns:auto 1fr;gap:8px;padding:11px;border-radius:13px}
+#homePanel #words {grid-column:1/-1;grid-row:1;display:block;width:100%;line-height:1.55;font-size:15px;height:54px;padding:4px;white-space:pre-wrap;overflow:auto;border:0;border-radius:4px}
+#homePanel #city {width:auto;height:37px;max-width:105px;font-size:14px;padding:3px}
+#homePanel #submitWords {grid-column:2;grid-row:2;font-size:15px;padding:8px 12px;border-radius:9px}
+#homePanel .homeShortcuts {gap:4px 14px;justify-content:flex-start;margin-top:10px}
+#homePanel .homeShortcuts button {font-size:13px;padding:4px 0}
+#homePanel #builder {padding:10px 8px}
+#homePanel #builder .builderFields {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#homePanel .recommend {display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:17px 15px}
+#homePanel #collection {justify-content:space-between}
+#homePanel #collectionTitle {font-size:17px}
+#homePanel #seasonHint,#homePanel #choiceTabs:empty {display:none}
+#homePanel #choiceTabs {justify-content:flex-start;margin:0;gap:5px}
+#homePanel #choiceTabs button {padding:4px 9px;font-size:13px;min-height:32px}
+#homePanel #choices {grid-template-columns:minmax(0,1fr);gap:7px}
+#homePanel #choices .choice {border-radius:11px;min-height:74px;gap:10px;font-size:15px;padding:10px}
+#homePanel #choices .choice em {font-size:18px;line-height:36px;width:36px;height:36px}
+#homePanel #choices .choice small {font-size:12px;margin-top:3px}
+#homePanel #moreChoices {align-self:center;padding:5px 10px;font-size:13px}
+@media(min-width:961px) and (max-height:820px) {
+  body.home header {padding-block:8px}
+  #homePanel .welcome {padding:10px 13px 6px}
+  #homePanel .homeLocation {margin-bottom:4px}
+  #homePanel .homeShortcuts {margin-top:6px}
+  #homePanel #question {font-size:21px;margin-bottom:10px}
+  #homePanel #words {height:48px}
+  #homePanel .recommend {padding:9px 12px;gap:6px}
+  #homePanel #choices .choice {padding:6px 10px;min-height:60px}
+  #atlas.homeBoard .atlas-tools button {padding:6px 9px}
+}
+@media(max-width:1100px) {
+  #atlas.homeBoard .atlas-tools button {padding:6px;font-size:12px}
+  #atlas.homeBoard .homeSwitch {margin-right:2px;padding-right:7px}
+}
+@media(max-width:960px) {
+  body.home header {padding:9px 13px;flex-wrap:wrap}
+  #atlas.homeBoard #atlasTabs {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #atlas.homeBoard #atlasTabs button {font-size:13px;padding:8px 2px}
+  #atlas.homeBoard .homeSwitch,#atlas.homeBoard:not(.viewHome) #homePanel,
+  #atlas.homeBoard.viewHome :is(.atlas-tools,.atlasSummary,#atlasTip),
+  #atlas.homeBoard.viewPlan .atlasSummary,#atlas.homeBoard.viewPlan .atlas-tools:not(:has(#homeShare:enabled)),
+  #atlas.homeBoard.viewPlan .atlas-tools button:not(#homeShare) {display:none}
+  #atlas.homeBoard .atlas-grid {grid-template-columns:minmax(0,1fr);padding:7px 10px 10px}
+  #atlas.homeBoard #homePanel {grid-area:pane}
+  #atlas.homeBoard .atlas-tools {gap:4px}
+  #atlas.homeBoard .atlas-tools button {min-height:30px;padding:4px 6px}
+  #atlas.homeBoard .zoomTools {gap:5px}
+  #homePanel .welcome {padding:16px 15px 10px}
+  #homePanel #words {height:47px}
+  #homePanel #question {font-size:22px;margin-bottom:10px}
+  #homePanel #choices .choice {min-height:65px}
+  #homePanel .recommend {padding:14px}
+}
+
+/* Route results and their editor stay in the existing map workspace. */
+#detailDock {display:contents}
+#backToTrip,#editorPane[hidden],#routeNotes[hidden],#atlas.editingTrip #routeRail {display:none}
+#activeTrip {color:var(--deep);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44%}
+#activeTrip:focus {outline:none}
+#atlas.homeBoard .atlasSummary {justify-content:flex-start;gap:12px}
+#atlas.homeBoard #atlasAmap {margin-left:auto}
+#atlas.homeBoard #roadState {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#atlas.homeBoard #routeNotes {text-align:left;font-size:13px;line-height:1.65;overflow-wrap:anywhere;color:var(--deep)}
+#routeAdvice {margin:8px 0 0}
+#routeNotes #discoverResult {margin:8px 0 0}
+#routeNotes #alternatives {min-width:0;width:100%}
+#routeNotes #alternativeLabel {display:block;max-width:none}
+#routeNotes #alternativeLabel[hidden] {display:none}
+#routeNotes #openResult {display:none}
+#atlas.homeBoard #feedback {text-align:left;font-size:13px}
+#editorPane {grid-area:plan;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  border-radius:16px;border:1px solid var(--edge);padding:0 12px 14px;background:white}
+#finishEdit {position:sticky;top:0;z-index:1;width:100%;padding:10px;background:white;border:none;border-bottom:1px solid var(--edge);border-radius:0;color:var(--accent);font-weight:bold}
+#editorPane #right {display:block;width:100%;border:0;padding:12px 0;margin:0;box-shadow:none;overflow-wrap:anywhere}
+#editorPane #right h2 {font-size:16px;margin:0}
+#editorPane #right .line {flex-wrap:wrap;gap:6px}
+#editorPane #right button {font-size:12px;padding:5px 6px}
+#editorPane #lookupPanel {padding:8px}
+#editorPane .settings {grid-template-columns:repeat(2,minmax(0,1fr))}
+#editorPane .settings label:last-child {grid-column:1/-1}
+#editorPane .settings input,#editorPane .settings select {min-width:0;max-width:100%;font-size:13px}
+#editorPane #filters .line {flex-direction:column;align-items:stretch}
+#editorPane #timeline .jump {padding-left:12px}
+#editorPane .stop {grid-template-columns:42px minmax(0,1fr)}
+#editorPane #add input {min-width:0;max-width:100%}
+#atlas.homeBoard.legDetail #middle {
+  display:flex;position:absolute;inset:0;min-height:0;z-index:3;overflow:auto;align-self:stretch;
+  border:1px solid var(--edge);border-radius:15px;padding:12px;background:white
+}
+#atlas.homeBoard.legDetail #middle :is(.hero,.mapActions,.external,#emptyRoute,#routePreview,#routeLegend) {display:none}
+#atlas.homeBoard.legDetail #backToTrip {display:block;align-self:flex-start;color:var(--accent)}
+#atlas.homeBoard.legDetail #map {flex:1;min-height:200px;height:auto}
+#atlas.homeBoard.legDetail .maphead,#atlas.homeBoard.legDetail #under {flex-wrap:wrap}
+@media(max-width:960px) {
+  #atlas.homeBoard #editorPane {grid-area:pane}
+  #atlas.homeBoard:not(.viewPlan) #editorPane {display:none}
+  #atlas.homeBoard #activeTrip {font-size:12px}
+  #atlas.homeBoard .atlasSummary {gap:2px 5px;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #atlas.homeBoard #activeTrip {max-width:100%;grid-column:1}
+  #atlas.homeBoard #roadState {grid-column:1/-1;font-size:11px}
+  #atlas.homeBoard #atlasAmap {grid-column:2;grid-row:1}
+  #atlas.homeBoard #atlasAmap {font-size:11px}
+}

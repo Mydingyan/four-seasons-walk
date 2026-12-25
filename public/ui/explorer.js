@@ -17,10 +17,11 @@ function nearbyChoices(points, kind) {
     return true;
   });
 }
-export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}) {
+export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc,routeListLimit,isHome}) {
   let generation=0, last=null, activeTab='全部', activeCollection='';
   const setNote=(s,error=false)=>{
     $('feedback').textContent=s;
+    if(!isHome()) $('planMessage').textContent=s;
     $('feedback').classList.toggle('error',error);
   };
   const value=(id,v)=>{$(id).value=String(v??'');};
@@ -40,7 +41,7 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
     generation++;
     last=null;
     $('discoverResult').hidden=true;
-    $('submitWords').disabled=$('generate').disabled=false;
+    $('startMap').disabled=$('resume').disabled=$('submitWords').disabled=$('generate').disabled=false;
     $('feedback').classList.toggle('error',false);
     const kind=explorerKind(w),red=kind==='red',collection=w.city+kind;
     const local=collection==='上海walk';
@@ -52,7 +53,7 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
       $('seasonLabel').hidden=red;
       $('builderTitle').textContent=red?'智能研学组线 · 组合筛选':'自选起点、兴趣与时长';
       $('builder').open=red;
-      $('words').placeholder=red?'例：虹口区文学出版研学，带学生走两小时':local?'输入思南路，或试试愚园路附近看老洋房':'输入街道、景点或漫游需求';
+      $('words').placeholder=red?'试试「虹口研学两小时」':local?'试试「思南路，慢走两小时」':'输入街道、景点或漫游需求';
       $('anchor').placeholder=red?'可选，如四川北路地铁站':'可选，输入街道或景点';
       $('buildHint').textContent='有起点时按直线半径找周边。联网会查询地名与周边，步行道路可另行校准。';
       $('quickRoutes').innerHTML=w.city==='上海'?examples[kind].map(([label],i)=>'<button data-example="'+i+'">'+label+'</button>').join(''):'';
@@ -70,6 +71,7 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
         button.hidden=local && tab!=='全部' && tabOf(walks[button.dataset.w])!==tab;
       }
       $('choices').scrollTop=0;
+      routeListLimit();
     }
     selectTab(activeTab);
     $('choiceTabs').onclick=e=>{const tab=e.target.dataset.tab;if(tabs.includes(tab))selectTab(tab);};
@@ -116,7 +118,7 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
     if(spec.radius<100||spec.radius>10000||!Number.isInteger(spec.radius))return setNote('请把搜索半径设在 100 至 10000 米。',true);
     const budget=spec.budget||120, start=spec.start||'09:00',buffer=red?5:0;
     const speed=spec.speed||'4.5';
-    $('submitWords').disabled=$('generate').disabled=true;
+    $('startMap').disabled=$('resume').disabled=$('submitWords').disabled=$('generate').disabled=true;
     const previousIDs=read().ids.map(i=>spot(read().pts[i])).join('|');
     if(!change)setNote(spec.place||spec.required?'正在定位并筛选附近地点…':'正在组合符合条件的站点…');
     try {
@@ -185,10 +187,10 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
       if(!current())return;
       if(previous)value('alternatives',previous.select);
       setNote(e.message+' 已保留原行程。',true);
-      if(explorerKind(read().walk)===spec.kind){setFields(spec);$('builder').open=true;}
+      if(explorerKind(read().walk)===spec.kind){setFields(spec);$('builder').hidden=false;$('builder').open=true;$('showFilters').setAttribute('aria-expanded','true');}
     } finally {
       if(id===generation) {
-        $('submitWords').disabled=$('generate').disabled=false;
+        $('startMap').disabled=$('resume').disabled=$('submitWords').disabled=$('generate').disabled=false;
         if(before!==read().seq)setNote('行程已更改，已取消之前的组线请求。');
       }
     }
@@ -197,12 +199,12 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
     e?.preventDefault();
     cancel();
     const q=$('words').value.trim();
-    if(!q)return $('words').focus();
+    if(!q){setNote('输入一个地名或选一条下方推荐路线。');return $('words').focus();}
     const spec=exploreQuery(q,walks,read().walk);
     if(spec.budget&&(spec.budget<15||spec.budget>720))return setNote('可用时间范围为 15 至 720 分钟。',true);
     if(spec.preset) {
       const {preset,start,budget,speed}=spec;
-      loadWalk(preset,{start,budget,speed,response:'精选 · '+preset.name+' · '+(budget||preset.budget)+' 分钟。点“全程路线”看地图。'});
+      loadWalk(preset,{start,budget,speed,response:'精选 · '+preset.name});
       return;
     }
     if(spec.adjust) {
@@ -232,7 +234,7 @@ export function attachExplorer({$,walks,read,loadWalk,api,apiFailure,render,esc}
   function cancel() {
     generation++;
     if($('generate').disabled)setNote('条件已更改，请重新生成。');
-    $('submitWords').disabled=$('generate').disabled=false;
+    $('startMap').disabled=$('resume').disabled=$('submitWords').disabled=$('generate').disabled=false;
     $('discoverResult').hidden=true;
   }
   $('clearCriteria').onclick=()=>{cancel();setFields();value('words','');setNote('筛选已清除，当前行程保留。');};

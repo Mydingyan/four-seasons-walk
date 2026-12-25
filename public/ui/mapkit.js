@@ -136,11 +136,30 @@ export function roadLegend(legs) {
                : '虚线为站序示意，未取得步行道路';
 }
 
-// Deduplicate only concurrent requests. Keep just the last background in memory.
-let lastBase;
+// Keep the station framing when adding a road line that fits it. A small
+// entrance offset should not replace an otherwise identical static map.
+export function tripView(stops,legs,w,h) {
+  const coords=stops.map(p=>p.slice(1,3));
+  const padding=w<600?58:76;
+  const initial=fit(coords,w,h,padding);
+  const path=legs.flatMap(l=>l.path||[]);
+  if(path.every(c=>{
+    const [x,y]=project(c,initial);
+    return x>=12 && x<=w-12 && y>=12 && y<=h-38;
+  })) return initial;
+  return fit([...coords,...path],w,h,padding);
+}
+
+// Only share identical views briefly in this tab. Never write map data to disk.
+const backgrounds=new Map();
 export function mapBackground(view,force=false) {
-  const key=JSON.stringify(view);
-  if(!force && key===lastBase?.key) return lastBase.pending;
+  const key=[...view.center.map(mkRound),view.zoom,view.w,view.h].join(',');
+  const now=Date.now();
+  for(const [k,item] of backgrounds) if(item.expires<=now) backgrounds.delete(k);
+  const recent=backgrounds.get(key);
+  if(!force && recent) return recent.pending;
+  backgrounds.delete(key);
+  if(backgrounds.size>=4) backgrounds.delete(backgrounds.keys().next().value);
   const pending=base(view).then(img=>{
     const canvas=document.createElement('canvas');
     canvas.width=img.naturalWidth;
@@ -148,10 +167,10 @@ export function mapBackground(view,force=false) {
     canvas.getContext('2d').drawImage(img,0,0);
     return canvas.toDataURL();
   }).catch(error=>{
-    if(lastBase?.pending===pending) lastBase=undefined;
+    if(backgrounds.get(key)?.pending===pending) backgrounds.delete(key);
     throw error;
   });
-  lastBase={key,pending};
+  backgrounds.set(key,{pending,expires:now+60000});
   return pending;
 }
 
@@ -187,7 +206,7 @@ export function createRoutePreview($) {
     svg.replaceChildren();
     if(!stops.length) return;
     const coords=stops.map(p=>p.slice(1,3));
-    const view=fit([...coords,...legs.flatMap(l=>l.path||[])],800,560,76);
+    const view=tripView(stops,legs,800,560);
     const label=stops.map((p,i)=>(i+1)+' '+p[0]).join(' → ');
     $('routePreview').setAttribute('aria-label',label+'，打开地图选点');
     const layer=makeSvg('svg',{width:800,height:560},svg);
@@ -207,10 +226,10 @@ export function createRoutePreview($) {
       legend.textContent=state+' · '+roadLegend(legs);
     }
     paint(null,web?'正在加载底图':'坐标示意');
-    if(web && typeof Image!=='undefined') setTimeout(async()=>{
+    if(web && typeof Image!=='undefined') Promise.resolve().then(async()=>{
       if(current!==generation) return;
       try { paint(await mapBackground(view,force),'高德底图'); }
       catch(e) { paint(null,e.message); }
-    },450);
+    });
   };
 }

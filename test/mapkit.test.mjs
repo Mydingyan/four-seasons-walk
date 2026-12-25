@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stationPins,routeLines,fit,project,unproject,base,markersURL,walkURL} from '../public/ui/mapkit.js';
+import {stationPins,routeLines,fit,project,unproject,base,markersURL,walkURL,tripView,mapBackground} from '../public/ui/mapkit.js';
 
 const route = [[121.484647,31.266045],[121.483639,31.264816],[121.481035,31.263586]];
 const view = fit(route,900,600,60);
@@ -100,4 +100,35 @@ test('nearby route numbers spread out on a city view while preserving original c
   for(let i=0;i<pins.length;i++) for(let j=0;j<i;j++)
     assert.ok(Math.hypot(pins[i][0]-pins[j][0],pins[i][1]-pins[j][1])>=35);
   assert.equal(leaders[0].x1,project(route[1],{...view,zoom:8})[0]);
+});
+
+
+test('route geometry only changes the base when the road leaves the initial frame',()=>{
+  const stops=route.map(c=>['stop',...c]);
+  const initial=tripView(stops,[],800,560);
+  const inset=unproject([32,120],initial);
+  assert.deepEqual(tripView(stops,[{path:[inset]}],800,560),initial);
+  const outside=unproject([-40,100],initial);
+  assert.notDeepEqual(tripView(stops,[{path:[outside]}],800,560),initial);
+});
+
+test('map requests share the same view, allow refresh and recover after an error',async t=>{
+  const original=globalThis.Image,doc=globalThis.document;
+  t.after(()=>{
+    if(original) globalThis.Image=original; else delete globalThis.Image;
+    if(doc) globalThis.document=doc; else delete globalThis.document;
+  });
+  globalThis.Image=class {async decode() {}};
+  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toDataURL:()=>'data:image/png;base64,ok'})};
+  const request=t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/png'}}));
+  const first=mapBackground(view);
+  assert.equal(first,mapBackground({...view}));
+  await first;
+  await mapBackground({...view,zoom:view.zoom-1});
+  await mapBackground(view);
+  assert.equal(request.mock.calls.length,2);
+  request.mock.mockImplementationOnce(()=>new Response('{}',{status:429}));
+  await assert.rejects(mapBackground(view,true),/429/);
+  await mapBackground(view);
+  assert.equal(request.mock.calls.length,4);
 });

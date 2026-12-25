@@ -162,6 +162,7 @@ test('online mode hides closed POIs and preserves calibrated lengths when the ne
     assert.equal(opts.headers['X-Walk-App'], '1');
     const path = url.split('?')[0];
     calls.push(path);
+    if(path==='/api/base') return {ok:false,status:503};
     const data = {
       '/api/status': { enabled: true },
       '/api/search': [
@@ -181,7 +182,7 @@ test('online mode hides closed POIs and preserves calibrated lengths when the ne
   assert.doesNotMatch(e.results.innerHTML, /暂停开放/);
   click({leg:'0'});
   await e.syncLeg.onclick();
-  assert.deepEqual(calls, ['/api/status', '/api/search', '/api/walk']);
+  assert.deepEqual(calls, ['/api/status', '/api/base', '/api/search', '/api/walk']);
   assert.match(e.timeline.innerHTML, /111 米/);
   assert.equal(e.map.hidden,true);
   click({leg:'0'});
@@ -336,6 +337,8 @@ test('unlisted streets resolve by name and nearby category, origin can change, v
   const mock=async path=>{
     const url=new URL(path,'http://localhost'),q=url.searchParams;
     calls.push(url);
+    if(url.pathname==='/api/base') return {ok:false,status:503};
+    if(url.pathname==='/api/walk') return {ok:true,json:async()=>({min:2,d:130})};
     const offset=q.get('center')?.startsWith('121.431')?0.011:0;
     const data=url.pathname==='/api/status'?{enabled:true}:url.pathname==='/api/search'?
       [['愚园路',121.42,31.22,10,'高德在线 · 静安区'],['愚园路',121.431,31.22,10,'高德在线 · 长宁区']]:
@@ -347,19 +350,22 @@ test('unlisted streets resolve by name and nearby category, origin can change, v
   await new Promise(resolve=>setImmediate(resolve));
   e.words.value='周六下午想去愚园路散步，喜欢老洋房、咖啡馆和拍照，预计两小时';
   await e.ask.onsubmit({preventDefault(){}});
-  assert.equal(calls[1].searchParams.get('q'),'愚园路');
-  assert.equal(calls[2].pathname,'/api/nearby');
-  assert.equal(calls[2].searchParams.get('type'),'walk');
+  assert.equal(calls[1].pathname,'/api/base');
+  assert.equal(calls[1].searchParams.get('center'),'121.475213,31.228827');
+  assert.equal(calls[2].searchParams.get('q'),'愚园路');
+  assert.equal(calls[3].pathname,'/api/nearby');
+  assert.equal(calls[3].searchParams.get('type'),'walk');
   assert.match(e.timeline.innerHTML,/14:00.*愚园路/);
   assert.match(e.timeline.innerHTML,/测试咖啡/);
   assert.match(e.timeline.innerHTML,/洋房/);
   assert.equal(e.alternativeLabel.hidden,false);
-  const before=calls.length;
+  const lookups=()=>calls.filter(u=>['/api/search','/api/nearby'].includes(u.pathname));
+  const before=lookups().length;
   await e.different.onclick();
-  assert.equal(calls.length,before);
+  assert.equal(lookups().length,before);
   e.alternatives.value='1';
   await e.alternatives.onchange();
-  assert.equal(calls.at(-1).searchParams.get('center'),'121.431,31.22');
+  assert.equal(calls.findLast(u=>u.pathname==='/api/nearby').searchParams.get('center'),'121.431,31.22');
   assert.match(e.timeline.innerHTML,/长宁区/);
 });
 
@@ -466,4 +472,214 @@ test('starting a manual map itinerary can be undone before closing the map', asy
   assert.equal(e.timeline.innerHTML,before);
   assert.equal(e.atlasShare.disabled,false);
   assert.equal(e.mapNew.textContent,'从零选点');
+});
+
+test('start with three simple actions, preserve edits when resuming and isolate collection state', async () => {
+  const {els:e,click}=launch(await buildOffline());
+  assert.equal(e.homePanel.hidden,false);
+  assert.equal(e.resume.hidden,true);
+  assert.equal(e.storeTrip.hidden,true);
+  assert.equal(e.builder.hidden,true);
+  e.showFilters.click();
+  assert.equal(e.builder.hidden,false);
+  e.showFilters.click();
+  e.words.value='思南路，慢走两小时';
+  await e.ask.onsubmit({preventDefault(){}});
+  assert.equal(e.homePanel.hidden,false);
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.fitChosen.attrs['aria-pressed'],'true');
+  assert.match(e.activeTrip.textContent,/思南路/);
+  assert.equal(e.routeNotes.hidden,false);
+  assert.match(e.title.textContent,/思南路/);
+  e.budget.value='70';
+  e.budget.onchange();
+  const edited=e.timeline.innerHTML;
+  e.homeButton.click();
+  assert.equal(e.resume.hidden,false);
+  click({kind:'red'});
+  assert.equal(e.resume.hidden,true);
+  assert.equal(e.builder.hidden,true);
+  click({kind:'walk'});
+  e.resume.click();
+  assert.equal(e.homePanel.hidden,false);
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.fitChosen.attrs['aria-pressed'],'true');
+  assert.match(e.activeTrip.textContent,/思南路/);
+  assert.equal(e.routeNotes.hidden,false);
+  assert.equal(e.budget.value,'70');
+  assert.equal(e.timeline.innerHTML,edited);
+  assert.match(e.summaryJump.textContent,/看行程/);
+  e.routePreview.click();
+  assert.match(e.atlasTitle.textContent,/全程路线/);
+});
+
+test('starting at the city map does not add an implicit itinerary', async () => {
+  const {els:e}=launch(await buildOffline());
+  e.startMap.click();
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.timeline.innerHTML,'');
+  assert.match(e.atlasCount.textContent,/已选 0/);
+  assert.match(e.title.textContent,/我的漫步/);
+  assert.equal(e.map.hidden,true);
+});
+
+
+test('red atlas shows distances, edits the budget, and leaves a saved place off the itinerary',async()=>{
+  const {els:e}=launch(await buildOffline(),'?kind=red');
+  assert.equal(e.startMap.textContent,'上海红色地标全览');
+  e.startMap.click();
+  assert.match(e.distanceLabel.textContent,/直线距离.*人民广场/);
+  const first=()=>e.atlasList.children[0].children[0];
+  assert.match(first().children[0].children[0].textContent,/米|公里/);
+  first().children.at(-1).children[0].click();
+  assert.match(e.onlyFav.textContent,/1$/);
+  assert.match(e.atlasCount.textContent,/已选 0/);
+  first().children.at(-1).children[1].click();
+  assert.match(e.atlasCount.textContent,/已选 1/);
+  e.mapBudget.value='180';
+  e.mapBudget.onchange();
+  assert.equal(e.budget.value,'180');
+  e.fitChosen.click();
+  assert.equal(first().children[0].children[0].textContent,'起点');
+  e.fit.click();
+  assert.match(e.atlasTitle.textContent,/红色地标全览/);
+});
+
+test('Shanghai atlas separates the reference from the route and allows a custom map point',async()=>{
+  const {els:e}=launch(await buildOffline(),'?kind=red&view=atlas');
+  e.startMap.click();
+  const card=()=>e.atlasList.children[0].children[0];
+  const name=card().children[0].textContent;
+  card().children[0].click();
+  assert.equal(e.distanceFrom.textContent,'上海人民广场');
+  e.mapPick.children[2].click();
+  assert.equal(e.distanceFrom.textContent,'上海人民广场');
+  assert.equal(e.railCount.textContent,'已选 1 / 8');
+  assert.equal(e.railStops.children[0].children[1].children[0].textContent,name);
+  card().children.at(-1).children[2].click();
+  assert.equal(e.distanceFrom.textContent,name);
+  assert.equal(card().children[0].children[0].textContent,'参照点');
+  e.distanceFrom.click();
+  e.pickRef.click();
+  const tap={clientX:40,clientY:40,isPrimary:true,pointerId:1};
+  e.plot.onpointerdown(tap);
+  e.plot.onpointerup(tap);
+  assert.equal(e.distanceFrom.textContent,'自选位置');
+  assert.equal(e.railCount.textContent,'已选 1 / 8');
+  e.resetRef.click();
+  assert.equal(e.distanceFrom.textContent,'上海人民广场');
+  e.railStops.children[0].children[2].click();
+  assert.equal(e.railCount.textContent,'已选 0 / 8');
+});
+
+test('dragging moves marker and background together, cancellation rolls back and a pan does not select',async()=>{
+  const {els:e}=launch(await buildOffline(),'?kind=red');
+  e.startMap.click();
+  const [ground,layer]=e.plot.children;
+  const position=()=>layer.children.find(el=>el.attrs.class==='originPin').attrs.transform.slice(10,-1).split(',').map(Number);
+  const before=position();
+  const tap={clientX:300,clientY:250,isPrimary:true,pointerId:4};
+  const drag={...tap,clientX:320,clientY:273};
+  e.plot.onpointerdown(tap);
+  e.plot.onpointermove(drag);
+  assert.equal(ground.attrs.transform,'translate(20,23)');
+  assert.equal(layer.attrs.transform,ground.attrs.transform);
+  e.plot.onpointercancel(drag);
+  assert.deepEqual(position(),before);
+  assert.equal(layer.attrs.transform,'translate(0,0)');
+  e.plot.onpointerdown(tap);
+  e.plot.onpointermove(drag);
+  e.plot.onpointerup(drag);
+  assert.deepEqual(position().map((x,i)=>Math.round(x-before[i])),[20,23]);
+  assert.equal(e.distanceFrom.textContent,'上海人民广场');
+  assert.equal(e.mapPick.hidden,true);
+  assert.equal(e.railCount.textContent,'已选 0 / 8');
+});
+
+test('home starts at Shanghai People’s Square with an empty plan and keeps the chosen duration and stops',async()=>{
+  const {els:e,click}=launch(await buildOffline());
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.city.value,'上海');
+  assert.equal(e.homeCity.textContent,'上海');
+  assert.equal(e.homeCenter.attrs['aria-pressed'],'true');
+  const origin=()=>e.plot.children.at(-1).children.find(p=>p.attrs.class==='originPin');
+  assert.equal(origin().attrs.transform,'translate(400,280)');
+  assert.equal(e.distanceFrom.textContent,'上海人民广场');
+  assert.equal(e.railCount.textContent,'已选 0 / 8');
+  assert.equal(e.homeShare.disabled,true);
+  e.mapBudget.value='180';
+  e.mapBudget.onchange();
+  e.homeList.click();
+  const card=()=>e.atlasList.children[0].children[0];
+  const name=card().children[0].textContent;
+  card().children.at(-1).children[1].click();
+  assert.equal(e.railCount.textContent,'已选 1 / 8');
+  assert.equal(e.railStops.children[0].children[1].children[0].textContent,name);
+  assert.equal(e.homeShare.disabled,false);
+  e.railDetails.click();
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.editorPane.hidden,false);
+  assert.equal(e.budget.value,'180');
+  e.finishEdit.click();
+  assert.equal(e.editorPane.hidden,true);
+  assert.equal(e.atlas.open,true);
+  assert.equal(e.railCount.textContent,'已选 1 / 8');
+  e.homeList.click();
+  assert.match(e.distanceLabel.textContent,/上海人民广场/);
+  click({kind:'red'});
+  assert.equal(e.homeCity.textContent,'上海');
+  assert.equal(e.railCount.textContent,'已选 0 / 8');
+  assert.equal(origin().attrs.transform,'translate(400,280)');
+  click({kind:'walk'});
+  assert.equal(e.railCount.textContent,'已选 1 / 8');
+  assert.equal(e.mapBudget.value,'180');
+});
+
+test('home only uses the Shanghai center for Shanghai, and the recenter button restores it',async()=>{
+  const {els:e}=launch(await buildOffline());
+  e.city.value='杭州';
+  e.city.onchange();
+  assert.equal(e.homeCity.textContent,'杭州');
+  assert.equal(e.homeCenter.hidden,true);
+  assert.doesNotMatch(e.distanceLabel.textContent,/上海人民广场/);
+  e.city.value='上海';
+  e.city.onchange();
+  assert.equal(e.homeCenter.hidden,false);
+  e.fit.click();
+  assert.equal(e.homeCenter.attrs['aria-pressed'],'false');
+  e.homeCenter.click();
+  assert.equal(e.homeCenter.attrs['aria-pressed'],'true');
+  assert.equal(e.railCount.textContent,'已选 0 / 8');
+});
+
+test('the map stays open during edits and returns to the full route after a budget conflict',async()=>{
+  const {els:e,click}=launch(await buildOffline(),'?kind=red');
+  e.demoTeam.click();
+  e.railDetails.click();
+  const verify=()=>{
+    assert.equal(e.homePanel.hidden,false);
+    assert.equal(e.atlas.open,true);
+    assert.equal(e.fitChosen.attrs['aria-pressed'],'true');
+    assert.equal(e.editorPane.hidden,false);
+  };
+  verify();
+  click({op:'closed',i:'2'});
+  assert.match(decodeURIComponent(e.atlasAmap.href),/李白烈士故居/);
+  assert.match(e.railStats.children[0].textContent,/117 分钟/);
+  e.budget.value='60';
+  e.budget.onchange();
+  assert.equal(e.homeShare.disabled,true);
+  e.budget.value='120';
+  e.budget.onchange();
+  verify();
+  assert.equal(e.homeShare.disabled,false);
+  assert.equal(e.mapBudget.value,'120');
+  click({leg:'0'});
+  assert.equal(e.map.hidden,false);
+  e.fitChosen.click();
+  assert.equal(e.map.hidden,true);
+  verify();
+  e.finishEdit.click();
+  assert.equal(e.editorPane.hidden,true);
+  assert.equal(e.atlas.open,true);
 });

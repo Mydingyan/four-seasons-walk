@@ -3,6 +3,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
     四季漫步 · 城市漫游规划师</title
   ><link rel="stylesheet" href="./ui/style.css" />
+  <body class="home">
   <header>
     <div class="line">
       <svg width="40" height="40" viewBox="0 0 40 40" fill="var(--accent)">
@@ -16,60 +17,94 @@
       <button data-kind="walk">四季街区</button><button data-kind="red">上海红途</button>
     </nav>
     <div class="line tools">
-      <button id="drafts">我的存档</button><button id="about">数据说明</button><button id="import">＋ 导入主题</button
+      <button id="resume" hidden>查看行程</button>
+      <button id="drafts">我的存档</button>
+      <details id="toolsMenu"><summary>更多</summary><div class="toolMenu">
+      <button id="about">数据说明</button><button id="import">＋ 导入主题</button
       ><input hidden type="file" accept=".json" id="file" /><button class="primary" id="save">
         导出行程 ↓
-      </button>
+      </button></div></details>
     </div>
   </header>
   <main>
-    <aside>
-      <div class="line spread">
-        <h2>去哪里走走？</h2>
-        <select id="city" aria-label="选择城市"></select>
+    <div id="tripNav"><button id="homeButton">← 返回首页</button><span id="planMessage" role="status"></span><button id="summaryJump"></button></div>
+    <div id="detailDock">
+    <section id="middle">
+      <button id="backToTrip">← 返回全程路线</button>
+      <div class="hero">
+
+        <div id="location"></div>
+        <h1 id="title" tabindex="-1"></h1>
+        <p id="tip"></p>
+        <svg aria-hidden="true" viewBox="0 0 246 135" width="246" height="135">
+          <circle cx="160" cy="53" r="39" fill="var(--sun)" opacity=".95" />
+          <g fill="#f9f6ed" stroke="#605b4c" stroke-width="1.6" stroke-linejoin="round">
+            <path
+              d="M6 126H245M43 125V83L77 61L112 83V125M118 125V58L132 45H154L163 58V125M164 125V89L204 66L239 89V125"
+            />
+            <path
+              d="M25 85H119L83 60H71ZM117 60H165L155 42H131ZM156 90H245L211 66H197Z"
+              fill="var(--accent)"
+            />
+            <path
+              d="M56 90V102H67V90ZM77 90V102H88V90ZM130 70H152V81H130ZM130 89H152V100H130ZM63 126V111H77V126M136 126V109H148V126M181 126V101H194V126M206 101H222V113H206Z"
+              fill="#dac8a7"
+            />
+            <path
+              d="M12 108Q-2 106 7 87Q16 64 26 91Q36 108 12 108ZM100 112Q77 105 96 81Q104 68 112 93Q122 112 100 112Z"
+              fill="var(--leaves)"
+            />
+            <path
+              d="M16 96V125M102 96V125M48 36Q56 33 61 40Q62 34 73 34M83 21Q92 20 94 26Q98 20 106 21"
+              fill="none"
+            />
+          </g>
+        </svg>
       </div>
-      <form id="ask">
-        <textarea
-          id="words"
-          aria-label="漫游需求"
-          rows="2"
-          maxlength="160"
-          placeholder="试试「上海秋天想看梧桐，带爸妈慢走 2 小时」"
-        ></textarea>
-        <div class="line spread">
-          <small>输入地名或行程需求</small><button class="ink" id="submitWords">智能选线 →</button>
+      <div class="mapActions">
+        <button class="ink" id="explore">全市选点</button>
+        <button id="myFav">☆ 我的收藏</button>
+        <button id="whole">全程路线</button>
+        <button id="poster" class="primary">分享地图</button>
+      </div>
+      <div class="line spread maphead">
+        <b id="mapTitle"></b>
+        <div class="line">
+          <select id="mode" aria-label="地图交通方式">
+            <option value="walk">步行</option>
+            <option value="bus">公交</option>
+            <option value="car">驾车</option>
+            <option value="ride">骑行</option></select
+          ><button id="refresh" title="重新加载高德地图">刷新</button>
         </div>
-      </form>
-      <div class="quickRoutes" id="quickRoutes" aria-label="一键体验"></div>
-      <p id="feedback" role="status"></p>
-      <details id="builder">
-        <summary id="builderTitle">按条件组线</summary>
-        <form id="buildTrip">
-          <div class="builderFields">
-            <label id="districtLabel">区域<select id="district"></select></label>
-            <label id="seasonLabel">季节<select id="visitSeason"><option value="">四季皆宜</option><option>春</option><option>夏</option><option>秋</option><option>冬</option></select></label>
-            <label>活动主题<select id="interest"></select></label>
-            <label>同行人<select id="audience"><option value="">不限人群</option><option>学生</option><option>亲子</option><option>长者</option><option>成人</option></select></label>
-            <label>时长（分钟）<input id="duration" type="number" min="15" max="720" value="120" required /></label>
-            <label class="wide">指定起点<input id="anchor" placeholder="可选，如四川北路地铁站" maxlength="45" /></label>
-            <label class="wide">必去地点<input id="requiredStop" placeholder="可选，输入一个完整地名" maxlength="45" /></label>
-            <label>搜索半径（米）<input id="radius" type="number" min="100" max="10000" value="1800" required /></label>
-            <label>出发时间<input id="depart" type="time" value="09:00" required /></label>
-          </div>
-          <div class="line spread"><button class="primary" id="generate">生成路线</button><button type="button" id="clearCriteria">清除条件</button></div>
-          <small id="buildHint"></small>
-        </form>
-      </details>
-      <div id="discoverResult" hidden>
-        <label id="alternativeLabel" hidden>起点匹配结果<select id="alternatives"></select></label>
-        <div class="line spread"><button id="different">换一组</button><button id="openResult">看全程地图 ↗</button></div>
       </div>
-      <div id="collection" class="line spread"><h2 id="collectionTitle"></h2><small id="seasonHint"></small></div>
-      <div id="choiceTabs" class="quickRoutes" aria-label="精选路线分类"></div>
-      <div id="choices"></div>
-      <div class="line spread gap">
-        <h2>自由加站</h2>
-        <small id="count"></small>
+      <button id="emptyRoute" hidden></button>
+      <button id="routePreview" type="button" aria-label="打开全程路线并选点">
+        <svg id="routePlot" viewBox="0 0 800 560" aria-hidden="true"></svg>
+        <span>放大全程 ↗</span>
+      </button>
+      <small id="routeLegend" role="status"></small>
+      <iframe hidden
+        id="map"
+        title="高德在线地图"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allowfullscreen
+      ></iframe>
+      <div class="line spread" id="under">
+        <div id="legs"></div>
+        <a id="nav" target="_blank" rel="noopener">高德本段导航 ↗</a>
+      </div>
+      <div id="correct"></div>
+      <div class="line spread external"><a id="allMap" target="_blank" rel="noopener">在高德看全部站点 ↗</a><small>步行导航请按上方编号分段打开</small></div>
+
+    </section>
+    <section id="right">
+      <div class="line spread">
+        <h2>我的行程</h2>
+        <div class="line"><button id="addStop" aria-controls="lookupPanel" aria-expanded="false">＋ 加站</button><button id="reset">恢复主题</button></div>
+      </div>
+      <div id="lookupPanel" hidden>
+        <div class="line spread"><b>搜索加站</b><small id="count"></small>
       </div>
       <form class="line" id="lookup">
         <input
@@ -110,79 +145,6 @@
           >
         </form>
       </details>
-    </aside>
-    <section id="middle">
-      <div class="hero">
-        <div id="location"></div>
-        <h1 id="title"></h1>
-        <p id="tip"></p>
-        <svg aria-hidden="true" viewBox="0 0 246 135" width="246" height="135">
-          <circle cx="160" cy="53" r="39" fill="var(--sun)" opacity=".95" />
-          <g fill="#f9f6ed" stroke="#605b4c" stroke-width="1.6" stroke-linejoin="round">
-            <path
-              d="M6 126H245M43 125V83L77 61L112 83V125M118 125V58L132 45H154L163 58V125M164 125V89L204 66L239 89V125"
-            />
-            <path
-              d="M25 85H119L83 60H71ZM117 60H165L155 42H131ZM156 90H245L211 66H197Z"
-              fill="var(--accent)"
-            />
-            <path
-              d="M56 90V102H67V90ZM77 90V102H88V90ZM130 70H152V81H130ZM130 89H152V100H130ZM63 126V111H77V126M136 126V109H148V126M181 126V101H194V126M206 101H222V113H206Z"
-              fill="#dac8a7"
-            />
-            <path
-              d="M12 108Q-2 106 7 87Q16 64 26 91Q36 108 12 108ZM100 112Q77 105 96 81Q104 68 112 93Q122 112 100 112Z"
-              fill="var(--leaves)"
-            />
-            <path
-              d="M16 96V125M102 96V125M48 36Q56 33 61 40Q62 34 73 34M83 21Q92 20 94 26Q98 20 106 21"
-              fill="none"
-            />
-          </g>
-        </svg>
-      </div>
-      <div class="mapActions">
-        <button class="ink" id="explore">地图选点</button>
-        <button id="myFav">☆ 我的收藏</button>
-        <button id="whole">全程路线</button>
-        <button id="poster" class="primary">分享地图</button>
-      </div>
-      <div class="line spread maphead">
-        <b id="mapTitle"></b>
-        <div class="line">
-          <select id="mode" aria-label="地图交通方式">
-            <option value="walk">步行</option>
-            <option value="bus">公交</option>
-            <option value="car">驾车</option>
-            <option value="ride">骑行</option></select
-          ><button id="refresh" title="重新加载高德地图">刷新</button>
-        </div>
-      </div>
-      <button id="routePreview" type="button" aria-label="打开全程路线并选点">
-        <svg id="routePlot" viewBox="0 0 800 560" aria-hidden="true"></svg>
-        <span>放大选点 ↗</span>
-      </button>
-      <small id="routeLegend" role="status"></small>
-      <iframe hidden
-        id="map"
-        title="高德在线地图"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen
-      ></iframe>
-      <div class="line spread" id="under">
-        <div id="legs"></div>
-        <a id="nav" target="_blank" rel="noopener">高德本段导航 ↗</a>
-      </div>
-      <div id="correct"></div>
-      <div class="line spread external"><a id="allMap" target="_blank" rel="noopener">在高德看全部站点 ↗</a><small>步行导航请按上方编号分段打开</small></div>
-      <p class="note">
-        打开地图选点、全程路线或分享地图后，已配置的高德服务会按站序查询道路，消耗接口额度。点单段可查看导航或手动校准。
-      </p>
-    </section>
-    <section id="right">
-      <div class="line spread">
-        <h2>我的行程</h2>
-        <div class="line"><button hidden id="demoTeam">虹口带队示例</button><button id="reset">恢复主题</button></div>
       </div>
       <div class="settings">
         <label>出发<input type="time" id="start" required /></label
@@ -223,44 +185,148 @@
       </div>
       <p class="note" id="status"></p>
     </section>
-  </main>
+    </div>
   <dialog id="atlas" aria-labelledby="atlasTitle">
     <div class="line atlasHeader">
+      <svg class="atlasLogo" aria-hidden="true" viewBox="0 0 44 44" width="42" height="42"><rect width="44" height="44" rx="12" fill="#9c1829"/><path fill="#fff" d="M21 7l3.5 7 8 1-6 5.5 1.5 8-7-4-7 4 1.5-8-6-5.5 8-1z"/><path d="M8 34Q18 29 25 32T37 31" fill="none" stroke="#ffca96" stroke-width="2.5"/></svg>
       <h2 id="atlasTitle">点位总览</h2>
+      <span id="cityTotal"></span>
       <button id="atlasShare" class="primary">分享地图</button>
       <form method="dialog"><button>完成 ×</button></form>
     </div>
+    <nav id="atlasTabs" aria-label="地图视图"><button id="viewHome">推荐</button><button id="viewMap">地图</button><button id="viewList">找地标</button><button id="viewPlan">我的路线</button></nav>
     <div class="line atlas-tools">
+      <div class="homeSwitch"><button id="homeIdeas">推荐路线</button><button id="homeList">找地标</button></div>
+      <button id="homeCenter">◎ 人民广场</button>
       <button id="fit">全部地标</button><button id="fitChosen">全程路线</button>
       <button id="alongRoute">沿线选点</button>
       <button id="mapNew" title="保留原路线，关闭地图前可一键还原">从零选点</button>
       <button id="onlyFav">★ 我的收藏</button><button id="useFilters">筛选结果</button>
+      <div id="budgetSlot"><label id="budgetControl" class="mapBudget">可用时间 <select id="mapBudget" aria-label="本次行程可用时间"></select></label></div>
       <span class="spacer"></span>
-      <button id="zoomOut" aria-label="缩小">−</button><span id="zoomLabel"></span><button id="zoomIn" aria-label="放大">＋</button>
+      <button id="homeShare">分享地图</button>
+      <div class="zoomTools"><button id="zoomOut" aria-label="缩小">−</button><span id="zoomLabel"></span><button id="zoomIn" aria-label="放大">＋</button></div>
     </div>
     <div class="line spread atlasSummary">
+      <strong id="activeTrip" tabindex="-1" hidden></strong>
       <small id="roadState" role="status"></small>
       <a id="atlasAmap" target="_blank" rel="noopener noreferrer">高德看站点 ↗</a>
     </div>
     <div class="atlas-grid">
-      <div class="mapPane">
+      <aside id="homePanel">
+        <div class="welcome">
+        <svg class="skyline" aria-hidden="true" viewBox="0 0 1100 235" preserveAspectRatio="xMidYMax slice">
+          <circle cx="935" cy="109" r="63" fill="var(--sun)" opacity=".58"/>
+          <g fill="currentColor" opacity=".13">
+            <path d="M0 188V86h30v38h24V67h29v74h28v-32h40v38h23v-26h19v51h78v30H0M770 192v-40h46v-35h36v37h20V81h15v53h29V65l15-18 10 18v90h67V91h54v78h38v36H770Z"/>
+          </g>
+          <g fill="var(--paper)" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="M9 206v-62l40-33 45 33v62m-92-61h100l-42-34H43Z M92 206v-42l33-22 34 22v42m-74-42h81l-33-22h-16Z"/>
+            <path d="M21 206v-46h14v46m12-32v-14h13v14zm22 0v-14h13v14zm41 14v-11h11v11zm22 0v-11h11v11z" fill="currentColor" opacity=".6"/>
+            <path d="M975 209l20-107 10 1 19 106m-38-129 13-57 13 57zm14-58V3m-7 96v111h14V99" />
+            <circle cx="1000" cy="86" r="19"/><circle cx="1000" cy="153" r="26"/>
+            <path d="M981 86h38m-45 67h52M1000 67q-22 19 0 38m0 22q-26 26 0 52M1045 207V94l17-14 23 14v113m-42-92h45m-42 15h39m-39 14h39"/>
+            <path d="M45 214Q122 178 232 206T448 219Q548 186 692 217T948 213T1100 206V241H0v-21Z" fill="var(--pale)" stroke="none"/>
+            <path d="M196 83q10-5 18 4 5-10 17-9M157 57q8-3 13 5 5-9 13-8M848 67q8-6 19 3 8-11 17-7" fill="none" stroke-linecap="round"/>
+            <path d="M196 201v-38m-14 6q-12-5-1-32t24 0q16 37-3 32Z M913 204v-46m-10 12q-12-8 0-33t21 0q14 34-6 33Z" fill="var(--leaves)"/>
+          </g>
+        </svg>
+        <div class="homeLocation"><span id="homeCity"></span><small id="homeTheme"></small></div>
+        <h1 id="question" tabindex="-1">今天想去哪里走走？</h1>
+        <form id="ask">
+          <select id="city" aria-label="选择城市"></select>
+          <textarea
+            id="words"
+            aria-label="漫游需求"
+            rows="1"
+            maxlength="160"
+            placeholder="试试「上海秋天想看梧桐，带爸妈慢走 2 小时」"
+          ></textarea>
+          <button class="primary" id="submitWords">生成路线 →</button>
+        </form>
+        <div class="homeShortcuts">
+          <button id="startMap">地图选点</button>
+          <button id="showFilters" aria-expanded="false" aria-controls="builder">按条件筛选</button>
+          <button hidden id="demoTeam">虹口带队示例</button>
+        </div>
+        <p id="feedback" role="status"></p>
+          <div id="routeNotes" hidden>
+            <p id="routeAdvice"></p>
+      <div id="discoverResult" hidden>
+        <label id="alternativeLabel" hidden>起点匹配结果<select id="alternatives"></select></label>
+        <div class="line spread"><button id="different">换一组</button><button id="openResult">看全程地图 ↗</button></div>
+      </div>
+          </div>
+        <details id="builder" hidden>
+          <summary id="builderTitle">按条件组线</summary>
+          <div class="quickRoutes" id="quickRoutes" aria-label="一键体验"></div>
+          <form id="buildTrip">
+            <div class="builderFields">
+              <label id="districtLabel">区域<select id="district"></select></label>
+              <label id="seasonLabel">季节<select id="visitSeason"><option value="">四季皆宜</option><option>春</option><option>夏</option><option>秋</option><option>冬</option></select></label>
+              <label>活动主题<select id="interest"></select></label>
+              <label>同行人<select id="audience"><option value="">不限人群</option><option>学生</option><option>亲子</option><option>长者</option><option>成人</option></select></label>
+              <label>时长（分钟）<input id="duration" type="number" min="15" max="720" value="120" required /></label>
+              <label class="wide">指定起点<input id="anchor" placeholder="可选，如四川北路地铁站" maxlength="45" /></label>
+              <label class="wide">必去地点<input id="requiredStop" placeholder="可选，输入一个完整地名" maxlength="45" /></label>
+              <label>搜索半径（米）<input id="radius" type="number" min="100" max="10000" value="1800" required /></label>
+              <label>出发时间<input id="depart" type="time" value="09:00" required /></label>
+            </div>
+            <div class="line spread"><button class="primary" id="generate">生成路线</button><button type="button" id="clearCriteria">清除条件</button></div>
+            <small id="buildHint"></small>
+          </form>
+        </details>
+        </div>
+        <div class="recommend">
+        <div id="collection" class="line spread"><h2 id="collectionTitle"></h2><small id="seasonHint"></small></div>
+        <div id="choiceTabs" class="quickRoutes" aria-label="精选路线分类"></div>
+        <div id="choices"></div>
+        <button id="moreChoices" aria-expanded="false" aria-controls="choices">查看全部路线 ↓</button>
+        </div>
+      </aside>
+      <div class="mapPane" id="mapPane">
+        <div id="pinPrompt" hidden>点击地图设置距离参照 <button id="cancelRef">取消</button></div>
         <div id="mapPick" hidden></div>
         <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="pinArea"><rect id="pinClip" /></clipPath></defs></svg>
-        <svg id="plot" viewBox="0 0 800 560" aria-label="点击标记查看详情或拖动地图，亦可用旁边列表选站" role="img"></svg>
+        <div class="dragFrame" id="mapFrame"><svg id="plot" viewBox="0 0 800 560" aria-label="点击标记查看详情或拖动地图，亦可用旁边列表选站" role="img"></svg></div>
         <div class="line spread"><small id="basemapState"></small><a id="localMap" href="http://127.0.0.1:18387/" target="_blank" rel="noopener noreferrer" hidden>本机服务版 ↗</a><button id="atlasRetry">刷新地图</button></div>
       </div>
       <div class="atlas-side">
-        <input type="search" maxlength="48" id="atlasSearch" placeholder="搜地点，或点击地图上的标记" aria-label="搜索地图上的地点" />
-        <small role="status" id="atlasCount"></small>
+        <div class="atlasCaption"><b>探索地标</b><button id="resetRef">恢复人民广场</button></div>
+        <div class="refRow"><span>距离参照</span><button id="distanceFrom" aria-expanded="false" aria-controls="refTools">上海人民广场</button></div>
+        <div id="refTools" hidden>
+          <button id="pickRef">在地图上选位置</button>
+          <button id="defaultRef">上海人民广场</button>
+          <small>也可以点击地标，再选「设为参照」。只影响距离排序。</small>
+        </div>
+        <div class="atlasQuery">
+          <input type="search" maxlength="48" id="atlasSearch" placeholder="搜索地标" aria-label="搜索地图上的地点" />
+          <div id="atlasFilters">
+            <select id="atlasType" aria-label="筛选红色地标类别"><option value="">全部类别</option></select>
+          </div>
+        </div>
+        <div class="atlasInfo"><small role="status" id="atlasCount"></small>
+          <small id="distanceLabel"></small></div>
         <div id="atlasList"></div>
+      </div>
+      <div id="editorPane" hidden>
+        <button id="finishEdit">完成编辑</button>
+      </div>
+      <div id="routeRail">
+        <div class="routeTop"><b>我的路线</b><span id="railCount"></span></div>
+        <div id="railControls"></div>
+        <div id="railStats"></div>
+        <div id="railStops"></div>
+        <div class="railEnd"><button id="railView" class="primary">查看全程路线</button><button id="railDetails">编辑行程</button></div>
       </div>
     </div>
     <p class="note" role="status" id="atlasTip"></p>
     <div class="line spread atlasFoot">
-      <small>滚轮缩放 · 圆点可选 · ★ 已收藏 · 数字为站序 · 虚线为示意</small>
+      <small>圆点为地标 · 灰色有停开提示 · ★ 已收藏 · 数字为站序 · 虚线为示意</small>
       <button id="atlasShareFoot">分享地图</button>
     </div>
   </dialog>
+  </main>
   <dialog id="shelf" aria-labelledby="shelfTitle">
   <div class="line spread"><h2 id="shelfTitle">我的存档</h2><form method="dialog"><button>关闭 ×</button></form></div>
   <p class="note">仅保存在此浏览器，最多 12 份。保存当前主题、2 至 8 个候选点与时间设置。打开存档会替换当前行程，请重新核对道路时间。</p>
